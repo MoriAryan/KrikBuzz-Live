@@ -23,20 +23,40 @@ A real-time, mobile-first cricket match centre built for **India AI Open — Rou
 - **Frontend:** React + Vite + Tailwind CSS *(upcoming)*
 - **AI:** Single LLM provider with caching & deterministic fallbacks *(upcoming)*
 
+## Project Structure
+
+```text
+KrikBuzz/
+├── Backend/    # Express 5 + Mongoose 9 API (and upcoming ws hub)
+└── Frontend/   # React 19 + Vite 8 + Tailwind CSS v4 app
+```
+
 ## Local Setup
 
+### Backend
 ```bash
+cd Backend
 npm install
 cp .env.example .env   # fill in your values
 npm run dev
 ```
 
-Verify the server is running:
+Verify the backend health endpoint:
 
 ```bash
-curl http://localhost:5000/api/health
+curl http://localhost:3000/api/health
 # {"status":"ok"}
 ```
+
+### Frontend
+```bash
+cd Frontend
+npm install
+npm run dev
+```
+
+The Vite dev server proxies `/api` → `http://localhost:3000` and `/ws` → `ws://localhost:3000`.
+For production, set `VITE_API_BASE_URL` (see `Frontend/.env.example`).
 
 ## Notes
 
