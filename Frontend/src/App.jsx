@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { Navbar } from "./components/Navbar.jsx";
 import { HomePage } from "./pages/HomePage.jsx";
+import { MatchCentrePage } from "./pages/MatchCentrePage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { SignupPage } from "./pages/SignupPage.jsx";
 
@@ -13,6 +14,10 @@ function App() {
                     <Navbar />
                     <Routes>
                         <Route path="/" element={<HomePage />} />
+                        <Route
+                            path="/matches/:id"
+                            element={<MatchCentrePage />}
+                        />
                         <Route path="/login" element={<LoginPage />} />
                         <Route path="/signup" element={<SignupPage />} />
                         <Route path="*" element={<Navigate to="/" replace />} />

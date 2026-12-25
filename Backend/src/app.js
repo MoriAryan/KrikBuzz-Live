@@ -21,10 +21,12 @@ app.use(cookieParser());
 // routes import
 import healthRouter from "./routes/health.routes.js";
 import authRouter from "./routes/auth.routes.js";
+import matchRouter from "./routes/match.routes.js";
 
 // routes declaration (mounted at /api — NOT /api/v1 per competition contract)
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/matches", matchRouter);
 
 // root info route
 app.get("/", (_req, res) => {

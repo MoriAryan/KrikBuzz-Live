@@ -1,0 +1,177 @@
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiError } from "../utils/apiError.js";
+import { formatBall, formatInningsSummary } from "../utils/ballFormatter.js";
+import { computePlayerStats, formatBallBadge } from "../services/scoring.service.js";
+import { generateNextBall } from "../services/simulator.service.js";
+import { Match } from "../models/match.model.js";
+import { Innings } from "../models/innings.model.js";
+import { Delivery } from "../models/delivery.model.js";
+
+function serializeMatch(match, inningsList = []) {
+    const formattedInnings = inningsList.map((inn) =>
+        formatInningsSummary(inn, match.oversPerInnings)
+    );
+    const currentInnings =
+        formattedInnings.find(
+            (inn) => inn.inningsNumber === match.currentInningsNumber
+        ) ||
+        formattedInnings[formattedInnings.length - 1] ||
+        null;
+
+    return {
+        _id: match._id,
+        id: match._id,
+        title: match.title,
+        seriesName: match.seriesName,
+        format: match.format,
+        oversPerInnings: match.oversPerInnings,
+        status: match.status,
+        teams: match.teams,
+        cycle: match.cycle,
+        lastSeq: match.lastSeq,
+        currentInningsNumber: match.currentInningsNumber,
+        currentInnings,
+        innings: formattedInnings,
+        scheduledAt: match.scheduledAt,
+        startedAt: match.startedAt,
+        completedAt: match.completedAt,
+        winner: match.winner,
+        resultDescription: match.resultDescription,
+    };
+}
+
+const getMatches = asyncHandler(async (_req, res) => {
+    // 1. fetch all matches (LIVE first, then UPCOMING, then COMPLETED)
+    const matches = await Match.find({}).sort({ createdAt: 1 }).lean();
+
+    // 2. fetch current-cycle innings for all matches in a single query
+    const inningsDocs = await Innings.find({
+        match: { $in: matches.map((m) => m._id) },
+    })
+        .sort({ inningsNumber: 1 })
+        .lean();
+
+    const result = matches.map((match) => {
+        const matchInnings = inningsDocs.filter(
+            (inn) => inn.match === match._id && inn.cycle === match.cycle
+        );
+        return serializeMatch(match, matchInnings);
+    });
+
+    const order = { LIVE: 0, UPCOMING: 1, COMPLETED: 2, ABANDONED: 3 };
+    result.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+
+    return res.status(200).json({ matches: result });
+});
+
+const getMatchById = asyncHandler(async (req, res) => {
+    const matchId = req.params.id;
+
+    // 1. load match
+    const match = await Match.findById(matchId).lean();
+    if (!match) {
+        throw new ApiError(404, `Match "${matchId}" not found`);
+    }
+
+    // 2. load current-cycle innings and its deliveries
+    const inningsDocs = await Innings.find({
+        match: match._id,
+        cycle: match.cycle,
+    })
+        .sort({ inningsNumber: 1 })
+        .lean();
+
+    const currentInningsDoc =
+        inningsDocs.find(
+            (inn) => inn.inningsNumber === match.currentInningsNumber
+        ) || inningsDocs[inningsDocs.length - 1];
+
+    const inningsDeliveries = currentInningsDoc
+        ? await Delivery.find({
+              match: match._id,
+              innings: currentInningsDoc._id,
+          })
+              .sort({ seq: 1 })
+              .lean()
+        : [];
+
+    // 3. compute player stats & current over chips from persisted deliveries
+    const playerStats = computePlayerStats(inningsDeliveries);
+    const recentDeliveries = inningsDeliveries.slice(-30).reverse();
+
+    let currentOverNumber = 1;
+    let currentOverBadges = [];
+    if (inningsDeliveries.length > 0) {
+        currentOverNumber =
+            inningsDeliveries[inningsDeliveries.length - 1].overNumber;
+        currentOverBadges = inningsDeliveries
+            .filter((d) => d.overNumber === currentOverNumber)
+            .map((d) => ({
+                seq: d.seq,
+                label: formatBallBadge(d),
+                isWicket: Boolean(d.wicket?.isWicket),
+                batterRuns: d.batterRuns,
+                extraType: d.extras?.type || "NONE",
+            }));
+    }
+
+    const serialized = serializeMatch(match, inningsDocs);
+
+    return res.status(200).json({
+        match: serialized,
+        currentInnings: serialized.currentInnings,
+        innings: serialized.innings,
+        playerStats,
+        currentOver: {
+            overNumber: currentOverNumber,
+            balls: currentOverBadges,
+        },
+        recentBalls: recentDeliveries.map(formatBall),
+    });
+});
+
+const getMatchBalls = asyncHandler(async (req, res) => {
+    const matchId = req.params.id;
+    const rawSince = req.query.since ?? "0";
+    const since = Number.parseInt(rawSince, 10);
+
+    if (Number.isNaN(since) || since < 0) {
+        throw new ApiError(400, "Query param 'since' must be a non-negative integer");
+    }
+
+    const matchExists = await Match.exists({ _id: matchId });
+    if (!matchExists) {
+        throw new ApiError(404, `Match "${matchId}" not found`);
+    }
+
+    // Exact contract: every ball strictly after `since`, ascending by seq
+    const deliveries = await Delivery.find({
+        match: matchId,
+        seq: { $gt: since },
+    })
+        .sort({ seq: 1 })
+        .lean();
+
+    return res.status(200).json({
+        balls: deliveries.map(formatBall),
+    });
+});
+
+const simulateBall = asyncHandler(async (req, res) => {
+    const matchId = req.params.id;
+
+    const matchExists = await Match.exists({ _id: matchId });
+    if (!matchExists) {
+        throw new ApiError(404, `Match "${matchId}" not found`);
+    }
+
+    const { ball, innings } = await generateNextBall(matchId);
+
+    return res.status(200).json({
+        ball,
+        score: ball.score,
+        innings: formatInningsSummary(innings),
+    });
+});
+
+export { getMatches, getMatchById, getMatchBalls, simulateBall };
