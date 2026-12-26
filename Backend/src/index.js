@@ -15,6 +15,7 @@ import {
     warmMatchBuffer,
 } from "./ws/hub.js";
 import { formatInningsSummary } from "./utils/ballFormatter.js";
+import { settleOverPredictions } from "./services/prediction.service.js";
 
 const port = process.env.PORT || 5000;
 
@@ -28,6 +29,24 @@ connectDB()
         registerSimulatorHooks({
             onBall: ({ matchId, ball, innings }) => {
                 broadcastBall(matchId, ball, formatInningsSummary(innings));
+            },
+            onOverEnd: async ({ matchId, cycle, innings, overNumber }) => {
+                const settled = await settleOverPredictions(
+                    matchId,
+                    innings._id,
+                    overNumber
+                );
+                broadcast(matchId, {
+                    type: "leaderboard",
+                    matchId,
+                    cycle,
+                    innings: innings.inningsNumber,
+                    over: overNumber,
+                    actualRuns: settled.actualRuns,
+                    actualBucket: settled.actualBucket,
+                    settledCount: settled.settledCount,
+                    leaderboard: settled.leaderboard,
+                });
             },
             onCycleReset: ({ matchId, cycle, innings }) => {
                 broadcast(matchId, {
