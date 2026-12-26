@@ -10,6 +10,7 @@ import { ConnectionBadge } from "../components/ConnectionBadge.jsx";
 import { PredictionsPanel } from "../components/PredictionsPanel.jsx";
 import { LeaderboardPanel } from "../components/LeaderboardPanel.jsx";
 import { ChatPanel } from "../components/ChatPanel.jsx";
+import { AskMatchPanel } from "../components/AskMatchPanel.jsx";
 
 function updatePlayerStatsWithBall(prevStats, ball) {
     const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
@@ -186,6 +187,7 @@ const TABS = [
     { id: "feed", label: "Live Feed" },
     { id: "scorecard", label: "Scorecard" },
     { id: "chat", label: "Fan Chat" },
+    { id: "ask", label: "Ask AI" },
     { id: "predictions", label: "Predictions", mobileOnly: true },
     { id: "leaderboard", label: "Leaderboard", mobileOnly: true },
 ];
@@ -200,6 +202,7 @@ export function MatchCentrePage() {
     const [myPredictions, setMyPredictions] = useState([]);
     const [totalPoints, setTotalPoints] = useState(0);
     const [chatMessages, setChatMessages] = useState([]);
+    const [askHistory, setAskHistory] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [activeTab, setActiveTab] = useState("feed");
@@ -455,6 +458,10 @@ export function MatchCentrePage() {
         });
     }
 
+    function handleAskEntry(entry) {
+        setAskHistory((prev) => [...prev, entry]);
+    }
+
     if (loading) {
         return (
             <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-4">
@@ -586,6 +593,12 @@ export function MatchCentrePage() {
                             matchId={id}
                             messages={chatMessages}
                             onMessageSent={handleChatMessageSent}
+                        />
+                    ) : activeTab === "ask" ? (
+                        <AskMatchPanel
+                            matchId={id}
+                            history={askHistory}
+                            onAddEntry={handleAskEntry}
                         />
                     ) : activeTab === "predictions" ? (
                         <div className="lg:hidden">
