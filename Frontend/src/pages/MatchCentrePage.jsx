@@ -1,9 +1,87 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../lib/api.js";
+import { getBallLabel } from "../lib/cricket.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useMatchSocket } from "../hooks/useMatchSocket.js";
 import { ScoreboardCard } from "../components/ScoreboardCard.jsx";
 import { BallFeed } from "../components/BallFeed.jsx";
+import { ConnectionBadge } from "../components/ConnectionBadge.jsx";
+
+function updatePlayerStatsWithBall(prevStats, ball) {
+    const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
+    const bowling = [...(prevStats?.bowling || [])].map((bw) => ({ ...bw }));
+
+    let batter = batting.find((b) => b.name === ball.batter);
+    if (!batter) {
+        batter = {
+            name: ball.batter,
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            isOut: false,
+            dismissal: null,
+            strikeRate: 0,
+        };
+        batting.push(batter);
+    }
+
+    let bowler = bowling.find((bw) => bw.name === ball.bowler);
+    if (!bowler) {
+        bowler = {
+            name: ball.bowler,
+            legalBalls: 0,
+            runsConceded: 0,
+            wickets: 0,
+            overs: "0.0",
+            economy: 0,
+        };
+        bowling.push(bowler);
+    }
+
+    const batterRuns = Number(ball.batterRuns) || 0;
+    const extraRuns = Number(ball.extraRuns) || 0;
+    const extraType = ball.extraType || "NONE";
+
+    batter.runs += batterRuns;
+    if (extraType !== "WIDE") batter.balls += 1;
+    if (batterRuns === 4) batter.fours += 1;
+    if (batterRuns === 6) batter.sixes += 1;
+    batter.strikeRate =
+        batter.balls > 0
+            ? Number(((batter.runs * 100) / batter.balls).toFixed(1))
+            : 0;
+
+    if (ball.isLegalDelivery) bowler.legalBalls += 1;
+    if (
+        extraType !== "BYE" &&
+        extraType !== "LEG_BYE" &&
+        extraType !== "PENALTY"
+    ) {
+        bowler.runsConceded += batterRuns + extraRuns;
+    }
+
+    if (ball.isWicket) {
+        const outName = ball.playerOut || ball.batter;
+        let outBatter = batting.find((b) => b.name === outName);
+        if (!outBatter) {
+            outBatter = { ...batter, name: outName };
+            batting.push(outBatter);
+        }
+        outBatter.isOut = true;
+        outBatter.dismissal = ball.wicketType || "OUT";
+        if (ball.wicketType !== "RUN_OUT") bowler.wickets += 1;
+    }
+
+    bowler.overs = `${Math.floor(bowler.legalBalls / 6)}.${bowler.legalBalls % 6}`;
+    bowler.economy =
+        bowler.legalBalls > 0
+            ? Number(((bowler.runsConceded * 6) / bowler.legalBalls).toFixed(2))
+            : 0;
+
+    return { batting, bowling };
+}
 
 function ScorecardTable({ playerStats }) {
     const batting = playerStats?.batting || [];
@@ -146,11 +224,131 @@ export function MatchCentrePage() {
         };
     }, [id]);
 
+    const handleSocketEvent = useCallback((event) => {
+        if (event.type === "ball") {
+            setMatchData((prev) => {
+                if (!prev) return prev;
+                if (prev.recentBalls.some((b) => b.seq === event.seq)) {
+                    return prev;
+                }
+
+                // Detect innings switch — reset innings stats cleanly on the client
+                const switchedInnings =
+                    prev.currentInnings &&
+                    (event.innings !== prev.currentInnings.inningsNumber ||
+                        event.cycle !== prev.match.cycle);
+
+                const nextInnings = event.inningsState
+                    ? {
+                          ...event.inningsState,
+                          overs: event.score?.overs ?? event.inningsState.overs,
+                          runRate:
+                              event.score?.runRate ??
+                              event.inningsState.runRate,
+                      }
+                    : {
+                          ...prev.currentInnings,
+                          runs: event.score.runs,
+                          wickets: event.score.wickets,
+                          legalBalls: event.score.legalBalls,
+                          overs: event.score.overs,
+                          runRate: event.score.runRate,
+                          inningsNumber: event.innings,
+                      };
+
+                const nextBalls = switchedInnings
+                    ? [event]
+                    : [event, ...prev.recentBalls].slice(0, 50);
+
+                const prevOverNum = switchedInnings
+                    ? 0
+                    : prev.currentOver?.overNumber || 0;
+                const nextChip = {
+                    seq: event.seq,
+                    label: getBallLabel(event),
+                    isWicket: Boolean(event.isWicket),
+                    batterRuns: event.batterRuns,
+                    extraType: event.extraType,
+                };
+                const nextOver =
+                    event.over !== prevOverNum
+                        ? { overNumber: event.over, balls: [nextChip] }
+                        : {
+                              overNumber: event.over,
+                              balls: [...(prev.currentOver?.balls || []), nextChip],
+                          };
+
+                const nextPlayerStats = switchedInnings
+                    ? updatePlayerStatsWithBall(
+                          { batting: [], bowling: [] },
+                          event
+                      )
+                    : updatePlayerStatsWithBall(prev.playerStats, event);
+
+                return {
+                    ...prev,
+                    match: {
+                        ...prev.match,
+                        cycle: event.cycle ?? prev.match.cycle,
+                        lastSeq: Math.max(prev.match.lastSeq || 0, event.seq),
+                        currentInningsNumber: event.innings,
+                    },
+                    currentInnings: nextInnings,
+                    currentOver: nextOver,
+                    playerStats: nextPlayerStats,
+                    recentBalls: nextBalls,
+                };
+            });
+        }
+
+        if (event.type === "commentary") {
+            setMatchData((prev) => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    recentBalls: prev.recentBalls.map((b) =>
+                        b.seq === event.seq
+                            ? { ...b, commentary: event.commentary }
+                            : b
+                    ),
+                };
+            });
+        }
+
+        if (event.type === "match_cycle") {
+            setMatchData((prev) => {
+                if (!prev) return prev;
+                return {
+                    ...prev,
+                    match: {
+                        ...prev.match,
+                        cycle: event.cycle,
+                        currentInningsNumber: 1,
+                    },
+                    currentInnings: event.innings,
+                    playerStats: { batting: [], bowling: [] },
+                    currentOver: { overNumber: 1, balls: [] },
+                    recentBalls: [],
+                };
+            });
+        }
+    }, []);
+
+    const isLive = matchData?.match?.status === "LIVE";
+    const { connectionState } = useMatchSocket({
+        matchId: id,
+        enabled: Boolean(matchData && isLive),
+        initialSeq: matchData?.match?.lastSeq || 0,
+        onEvent: handleSocketEvent,
+    });
+
     async function handleSimulate() {
         setSimulating(true);
+        setError("");
         try {
+            // Live socket delivers the update automatically (fallback reload only if not live)
             await apiFetch(`/api/matches/${id}/simulate`, { method: "POST" });
-            await loadMatch();
+            if (!isLive) await loadMatch();
         } catch (err) {
             setError(err.message || "Could not simulate ball");
         } finally {
@@ -244,6 +442,11 @@ export function MatchCentrePage() {
                 currentInnings={currentInnings}
                 playerStats={playerStats}
                 currentOver={currentOver}
+                connectionBadge={
+                    isLive ? (
+                        <ConnectionBadge state={connectionState} />
+                    ) : undefined
+                }
             />
 
             {/* Main content tabs */}
@@ -283,10 +486,9 @@ export function MatchCentrePage() {
                 <aside className="space-y-4">
                     <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-5 text-xs text-zinc-400 space-y-2">
                         <p className="font-semibold text-zinc-200">
-                            Coming in Phases 3–6
+                            Coming in Phases 4–6
                         </p>
                         <ul className="space-y-1 text-zinc-500 list-disc list-inside">
-                            <li>Realtime WebSocket stream & replay</li>
                             <li>Over predictions & leaderboard</li>
                             <li>Moderated fan chat</li>
                             <li>Grounded Ask the Match AI</li>
