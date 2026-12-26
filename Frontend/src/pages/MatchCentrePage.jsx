@@ -1,9 +1,89 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../lib/api.js";
+import { getBallLabel } from "../lib/cricket.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useMatchSocket } from "../hooks/useMatchSocket.js";
 import { ScoreboardCard } from "../components/ScoreboardCard.jsx";
 import { BallFeed } from "../components/BallFeed.jsx";
+import { ConnectionBadge } from "../components/ConnectionBadge.jsx";
+import { PredictionsPanel } from "../components/PredictionsPanel.jsx";
+import { LeaderboardPanel } from "../components/LeaderboardPanel.jsx";
+
+function updatePlayerStatsWithBall(prevStats, ball) {
+    const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
+    const bowling = [...(prevStats?.bowling || [])].map((bw) => ({ ...bw }));
+
+    let batter = batting.find((b) => b.name === ball.batter);
+    if (!batter) {
+        batter = {
+            name: ball.batter,
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            isOut: false,
+            dismissal: null,
+            strikeRate: 0,
+        };
+        batting.push(batter);
+    }
+
+    let bowler = bowling.find((bw) => bw.name === ball.bowler);
+    if (!bowler) {
+        bowler = {
+            name: ball.bowler,
+            legalBalls: 0,
+            runsConceded: 0,
+            wickets: 0,
+            overs: "0.0",
+            economy: 0,
+        };
+        bowling.push(bowler);
+    }
+
+    const batterRuns = Number(ball.batterRuns) || 0;
+    const extraRuns = Number(ball.extraRuns) || 0;
+    const extraType = ball.extraType || "NONE";
+
+    batter.runs += batterRuns;
+    if (extraType !== "WIDE") batter.balls += 1;
+    if (batterRuns === 4) batter.fours += 1;
+    if (batterRuns === 6) batter.sixes += 1;
+    batter.strikeRate =
+        batter.balls > 0
+            ? Number(((batter.runs * 100) / batter.balls).toFixed(1))
+            : 0;
+
+    if (ball.isLegalDelivery) bowler.legalBalls += 1;
+    if (
+        extraType !== "BYE" &&
+        extraType !== "LEG_BYE" &&
+        extraType !== "PENALTY"
+    ) {
+        bowler.runsConceded += batterRuns + extraRuns;
+    }
+
+    if (ball.isWicket) {
+        const outName = ball.playerOut || ball.batter;
+        let outBatter = batting.find((b) => b.name === outName);
+        if (!outBatter) {
+            outBatter = { ...batter, name: outName };
+            batting.push(outBatter);
+        }
+        outBatter.isOut = true;
+        outBatter.dismissal = ball.wicketType || "OUT";
+        if (ball.wicketType !== "RUN_OUT") bowler.wickets += 1;
+    }
+
+    bowler.overs = `${Math.floor(bowler.legalBalls / 6)}.${bowler.legalBalls % 6}`;
+    bowler.economy =
+        bowler.legalBalls > 0
+            ? Number(((bowler.runsConceded * 6) / bowler.legalBalls).toFixed(2))
+            : 0;
+
+    return { batting, bowling };
+}
 
 function ScorecardTable({ playerStats }) {
     const batting = playerStats?.batting || [];
@@ -104,13 +184,19 @@ function ScorecardTable({ playerStats }) {
 const TABS = [
     { id: "feed", label: "Live Feed" },
     { id: "scorecard", label: "Scorecard" },
+    { id: "predictions", label: "Predictions", mobileOnly: true },
+    { id: "leaderboard", label: "Leaderboard", mobileOnly: true },
 ];
 
 export function MatchCentrePage() {
     const { id } = useParams();
-    const { user } = useAuth();
+    const { user, isAuthenticated } = useAuth();
 
     const [matchData, setMatchData] = useState(null);
+    const [leaderboard, setLeaderboard] = useState([]);
+    const [lastSettled, setLastSettled] = useState(null);
+    const [myPredictions, setMyPredictions] = useState([]);
+    const [totalPoints, setTotalPoints] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [activeTab, setActiveTab] = useState("feed");
@@ -128,6 +214,21 @@ export function MatchCentrePage() {
         }
     }, [id]);
 
+    const loadMyPredictions = useCallback(async () => {
+        if (!isAuthenticated) {
+            setMyPredictions([]);
+            setTotalPoints(0);
+            return;
+        }
+        try {
+            const data = await apiFetch(`/api/matches/${id}/predictions/me`);
+            setMyPredictions(data.predictions || []);
+            setTotalPoints(data.totalPoints || 0);
+        } catch {
+            // Leave existing state intact on transient errors
+        }
+    }, [id, isAuthenticated]);
+
     useEffect(() => {
         let active = true;
         apiFetch(`/api/matches/${id}`)
@@ -141,21 +242,192 @@ export function MatchCentrePage() {
                 if (active) setLoading(false);
             });
 
+        apiFetch(`/api/matches/${id}/leaderboard`)
+            .then((data) => {
+                if (active) setLeaderboard(data.leaderboard || []);
+            })
+            .catch(() => {});
+
         return () => {
             active = false;
         };
     }, [id]);
 
+    useEffect(() => {
+        if (!isAuthenticated) return undefined;
+        let active = true;
+        apiFetch(`/api/matches/${id}/predictions/me`)
+            .then((data) => {
+                if (!active) return;
+                setMyPredictions(data.predictions || []);
+                setTotalPoints(data.totalPoints || 0);
+            })
+            .catch(() => {});
+
+        return () => {
+            active = false;
+        };
+    }, [id, isAuthenticated]);
+
+    const handleSocketEvent = useCallback(
+        (event) => {
+            if (event.type === "ball") {
+                setMatchData((prev) => {
+                    if (!prev) return prev;
+                    if (prev.recentBalls.some((b) => b.seq === event.seq)) {
+                        return prev;
+                    }
+
+                    const switchedInnings =
+                        prev.currentInnings &&
+                        (event.innings !== prev.currentInnings.inningsNumber ||
+                            event.cycle !== prev.match.cycle);
+
+                    const nextInnings = event.inningsState
+                        ? {
+                              ...event.inningsState,
+                              overs:
+                                  event.score?.overs ??
+                                  event.inningsState.overs,
+                              runRate:
+                                  event.score?.runRate ??
+                                  event.inningsState.runRate,
+                          }
+                        : {
+                              ...prev.currentInnings,
+                              runs: event.score.runs,
+                              wickets: event.score.wickets,
+                              legalBalls: event.score.legalBalls,
+                              overs: event.score.overs,
+                              runRate: event.score.runRate,
+                              inningsNumber: event.innings,
+                          };
+
+                    const nextBalls = switchedInnings
+                        ? [event]
+                        : [event, ...prev.recentBalls].slice(0, 50);
+
+                    const prevOverNum = switchedInnings
+                        ? 0
+                        : prev.currentOver?.overNumber || 0;
+                    const nextChip = {
+                        seq: event.seq,
+                        label: getBallLabel(event),
+                        isWicket: Boolean(event.isWicket),
+                        batterRuns: event.batterRuns,
+                        extraType: event.extraType,
+                    };
+                    const nextOver =
+                        event.over !== prevOverNum
+                            ? { overNumber: event.over, balls: [nextChip] }
+                            : {
+                                  overNumber: event.over,
+                                  balls: [
+                                      ...(prev.currentOver?.balls || []),
+                                      nextChip,
+                                  ],
+                              };
+
+                    const nextPlayerStats = switchedInnings
+                        ? updatePlayerStatsWithBall(
+                              { batting: [], bowling: [] },
+                              event
+                          )
+                        : updatePlayerStatsWithBall(prev.playerStats, event);
+
+                    return {
+                        ...prev,
+                        match: {
+                            ...prev.match,
+                            cycle: event.cycle ?? prev.match.cycle,
+                            lastSeq: Math.max(
+                                prev.match.lastSeq || 0,
+                                event.seq
+                            ),
+                            currentInningsNumber: event.innings,
+                        },
+                        currentInnings: nextInnings,
+                        currentOver: nextOver,
+                        playerStats: nextPlayerStats,
+                        recentBalls: nextBalls,
+                    };
+                });
+            }
+
+            if (event.type === "leaderboard") {
+                if (Array.isArray(event.leaderboard)) {
+                    setLeaderboard(event.leaderboard);
+                }
+                if (typeof event.over === "number") {
+                    setLastSettled({
+                        over: event.over,
+                        actualRuns: event.actualRuns,
+                        actualBucket: event.actualBucket,
+                    });
+                }
+                if (isAuthenticated && event.settledCount > 0) {
+                    loadMyPredictions();
+                }
+            }
+
+            if (event.type === "commentary") {
+                setMatchData((prev) => {
+                    if (!prev) return prev;
+                    return {
+                        ...prev,
+                        recentBalls: prev.recentBalls.map((b) =>
+                            b.seq === event.seq
+                                ? { ...b, commentary: event.commentary }
+                                : b
+                        ),
+                    };
+                });
+            }
+
+            if (event.type === "match_cycle") {
+                setMatchData((prev) => {
+                    if (!prev) return prev;
+                    return {
+                        ...prev,
+                        match: {
+                            ...prev.match,
+                            cycle: event.cycle,
+                            currentInningsNumber: 1,
+                        },
+                        currentInnings: event.innings,
+                        playerStats: { batting: [], bowling: [] },
+                        currentOver: { overNumber: 1, balls: [] },
+                        recentBalls: [],
+                    };
+                });
+            }
+        },
+        [isAuthenticated, loadMyPredictions]
+    );
+
+    const isLive = matchData?.match?.status === "LIVE";
+    const { connectionState } = useMatchSocket({
+        matchId: id,
+        enabled: Boolean(matchData && isLive),
+        initialSeq: matchData?.match?.lastSeq || 0,
+        onEvent: handleSocketEvent,
+    });
+
     async function handleSimulate() {
         setSimulating(true);
+        setError("");
         try {
             await apiFetch(`/api/matches/${id}/simulate`, { method: "POST" });
-            await loadMatch();
+            if (!isLive) await loadMatch();
         } catch (err) {
             setError(err.message || "Could not simulate ball");
         } finally {
             setSimulating(false);
         }
+    }
+
+    function handlePredictionCreated(created) {
+        setMyPredictions((prev) => [created, ...prev]);
     }
 
     if (loading) {
@@ -198,6 +470,9 @@ export function MatchCentrePage() {
 
     const { match, currentInnings, playerStats, currentOver, recentBalls } =
         matchData;
+
+    const visibleMyPredictions = isAuthenticated ? myPredictions : [];
+    const visibleTotalPoints = isAuthenticated ? totalPoints : 0;
 
     return (
         <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
@@ -244,13 +519,18 @@ export function MatchCentrePage() {
                 currentInnings={currentInnings}
                 playerStats={playerStats}
                 currentOver={currentOver}
+                connectionBadge={
+                    isLive ? (
+                        <ConnectionBadge state={connectionState} />
+                    ) : undefined
+                }
             />
 
             {/* Main content tabs */}
             <div
                 role="tablist"
                 aria-label="Match views"
-                className="flex gap-2 border-b border-zinc-800 pb-2"
+                className="flex flex-wrap gap-2 border-b border-zinc-800 pb-2"
             >
                 {TABS.map((tab) => (
                     <button
@@ -259,7 +539,9 @@ export function MatchCentrePage() {
                         aria-selected={activeTab === tab.id}
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
-                        className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                        className={`${
+                            tab.mobileOnly ? "lg:hidden" : ""
+                        } rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                             activeTab === tab.id
                                 ? "bg-emerald-600 text-white"
                                 : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
@@ -272,26 +554,45 @@ export function MatchCentrePage() {
 
             <div className="grid gap-6 lg:grid-cols-3">
                 <div className="lg:col-span-2">
-                    {activeTab === "feed" ? (
-                        <BallFeed balls={recentBalls} />
-                    ) : (
+                    {activeTab === "scorecard" ? (
                         <ScorecardTable playerStats={playerStats} />
+                    ) : activeTab === "predictions" ? (
+                        <div className="lg:hidden">
+                            <PredictionsPanel
+                                match={match}
+                                currentInnings={currentInnings}
+                                currentOver={currentOver}
+                                myPredictions={visibleMyPredictions}
+                                totalPoints={visibleTotalPoints}
+                                onPredictionCreated={handlePredictionCreated}
+                            />
+                        </div>
+                    ) : activeTab === "leaderboard" ? (
+                        <div className="lg:hidden">
+                            <LeaderboardPanel
+                                leaderboard={leaderboard}
+                                lastSettled={lastSettled}
+                            />
+                        </div>
+                    ) : (
+                        <BallFeed balls={recentBalls} />
                     )}
                 </div>
 
-                {/* Right rail placeholder ready for Phases 4–6 */}
-                <aside className="space-y-4">
-                    <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-5 text-xs text-zinc-400 space-y-2">
-                        <p className="font-semibold text-zinc-200">
-                            Coming in Phases 3–6
-                        </p>
-                        <ul className="space-y-1 text-zinc-500 list-disc list-inside">
-                            <li>Realtime WebSocket stream & replay</li>
-                            <li>Over predictions & leaderboard</li>
-                            <li>Moderated fan chat</li>
-                            <li>Grounded Ask the Match AI</li>
-                        </ul>
-                    </div>
+                {/* Desktop side rail: Predictions + Leaderboard always visible */}
+                <aside className="hidden lg:block space-y-4">
+                    <PredictionsPanel
+                        match={match}
+                        currentInnings={currentInnings}
+                        currentOver={currentOver}
+                        myPredictions={visibleMyPredictions}
+                        totalPoints={visibleTotalPoints}
+                        onPredictionCreated={handlePredictionCreated}
+                    />
+                    <LeaderboardPanel
+                        leaderboard={leaderboard}
+                        lastSettled={lastSettled}
+                    />
                 </aside>
             </div>
         </main>

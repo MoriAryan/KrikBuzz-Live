@@ -1,3 +1,5 @@
+import { PREDICTION_BUCKETS, PREDICTION_POINTS } from "../constants.js";
+
 // Single source of truth for cricket math & stats — reused by simulator, REST, WS, Ask the Match, and tests
 
 export function formatOvers(legalBalls) {
@@ -141,4 +143,24 @@ export function formatBallBadge(ball) {
     if (extraType === "LEG_BYE") return `${extraRuns}Lb`;
 
     return String(batterRuns);
+}
+
+// Prediction bucket & scoring helpers (pure functions — easy to unit test)
+export function getBucketForRuns(totalRuns) {
+    const runs = Number(totalRuns) || 0;
+    if (runs <= 5) return "0-5";
+    if (runs <= 10) return "6-10";
+    return "11+";
+}
+
+export function calculatePredictionPoints(predictedBucket, actualBucket) {
+    const predictedIdx = PREDICTION_BUCKETS.indexOf(predictedBucket);
+    const actualIdx = PREDICTION_BUCKETS.indexOf(actualBucket);
+
+    if (predictedIdx === -1 || actualIdx === -1) return PREDICTION_POINTS.MISS;
+
+    const distance = Math.abs(predictedIdx - actualIdx);
+    if (distance === 0) return PREDICTION_POINTS.EXACT;
+    if (distance === 1) return PREDICTION_POINTS.ADJACENT;
+    return PREDICTION_POINTS.MISS;
 }
