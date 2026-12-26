@@ -9,6 +9,7 @@ import { BallFeed } from "../components/BallFeed.jsx";
 import { ConnectionBadge } from "../components/ConnectionBadge.jsx";
 import { PredictionsPanel } from "../components/PredictionsPanel.jsx";
 import { LeaderboardPanel } from "../components/LeaderboardPanel.jsx";
+import { ChatPanel } from "../components/ChatPanel.jsx";
 
 function updatePlayerStatsWithBall(prevStats, ball) {
     const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
@@ -184,6 +185,7 @@ function ScorecardTable({ playerStats }) {
 const TABS = [
     { id: "feed", label: "Live Feed" },
     { id: "scorecard", label: "Scorecard" },
+    { id: "chat", label: "Fan Chat" },
     { id: "predictions", label: "Predictions", mobileOnly: true },
     { id: "leaderboard", label: "Leaderboard", mobileOnly: true },
 ];
@@ -197,6 +199,7 @@ export function MatchCentrePage() {
     const [lastSettled, setLastSettled] = useState(null);
     const [myPredictions, setMyPredictions] = useState([]);
     const [totalPoints, setTotalPoints] = useState(0);
+    const [chatMessages, setChatMessages] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [activeTab, setActiveTab] = useState("feed");
@@ -245,6 +248,12 @@ export function MatchCentrePage() {
         apiFetch(`/api/matches/${id}/leaderboard`)
             .then((data) => {
                 if (active) setLeaderboard(data.leaderboard || []);
+            })
+            .catch(() => {});
+
+        apiFetch(`/api/matches/${id}/chat`)
+            .then((data) => {
+                if (active) setChatMessages(data.messages || []);
             })
             .catch(() => {});
 
@@ -370,6 +379,15 @@ export function MatchCentrePage() {
                 }
             }
 
+            if (event.type === "chat" && event.message) {
+                setChatMessages((prev) => {
+                    if (prev.some((m) => m._id === event.message._id)) {
+                        return prev;
+                    }
+                    return [...prev, event.message].slice(-100);
+                });
+            }
+
             if (event.type === "commentary") {
                 setMatchData((prev) => {
                     if (!prev) return prev;
@@ -428,6 +446,13 @@ export function MatchCentrePage() {
 
     function handlePredictionCreated(created) {
         setMyPredictions((prev) => [created, ...prev]);
+    }
+
+    function handleChatMessageSent(created) {
+        setChatMessages((prev) => {
+            if (prev.some((m) => m._id === created._id)) return prev;
+            return [...prev, created].slice(-100);
+        });
     }
 
     if (loading) {
@@ -556,6 +581,12 @@ export function MatchCentrePage() {
                 <div className="lg:col-span-2">
                     {activeTab === "scorecard" ? (
                         <ScorecardTable playerStats={playerStats} />
+                    ) : activeTab === "chat" ? (
+                        <ChatPanel
+                            matchId={id}
+                            messages={chatMessages}
+                            onMessageSent={handleChatMessageSent}
+                        />
                     ) : activeTab === "predictions" ? (
                         <div className="lg:hidden">
                             <PredictionsPanel

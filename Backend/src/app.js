@@ -23,12 +23,14 @@ import healthRouter from "./routes/health.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import matchRouter from "./routes/match.routes.js";
 import predictionRouter from "./routes/prediction.routes.js";
+import chatRouter from "./routes/chat.routes.js";
 
 // routes declaration (mounted at /api — NOT /api/v1 per competition contract)
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/matches", matchRouter);
 app.use("/api/matches", predictionRouter);
+app.use("/api/matches", chatRouter);
 
 // root info route
 app.get("/", (_req, res) => {
