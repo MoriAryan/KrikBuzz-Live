@@ -5,12 +5,29 @@ import { errorHandler } from "./middlewares/error.middleware.js";
 
 const app = express();
 
-const corsOrigin = process.env.CORS_ORIGIN || "*";
+const rawCorsOrigin = (process.env.CORS_ORIGIN || "*").trim();
+const allowedOrigins =
+    rawCorsOrigin === "*"
+        ? []
+        : rawCorsOrigin
+              .split(",")
+              .map((o) => o.trim())
+              .filter(Boolean);
 
 app.use(
     cors({
-        origin: corsOrigin,
-        credentials: corsOrigin !== "*",
+        origin:
+            rawCorsOrigin === "*"
+                ? "*"
+                : (origin, callback) => {
+                      // Allow non-browser clients (curl, contract tests) and configured web origins
+                      if (!origin || allowedOrigins.includes(origin)) {
+                          callback(null, true);
+                      } else {
+                          callback(new Error(`Origin ${origin} not allowed by CORS`));
+                      }
+                  },
+        credentials: rawCorsOrigin !== "*",
     })
 );
 

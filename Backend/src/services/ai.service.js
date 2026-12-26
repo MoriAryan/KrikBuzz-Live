@@ -12,13 +12,22 @@ import {
 // Shared AI service used by Chat Moderation (P5), Ball Commentary & Ask the Match (P6), and Innings Summary (P8)
 // Uses native fetch against Gemini REST API — zero heavy SDK dependencies, with timeout + quota cooldown + fallbacks.
 
-const DEFAULT_MODEL = "gemini-2.0-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_TIMEOUT_MS = 4500;
 const QUOTA_COOLDOWN_MS = 60 * 1000;
+const UNAVAILABLE_COOLDOWN_MS = 15 * 1000;
+const MODEL_ERROR_COOLDOWN_MS = 5 * 60 * 1000;
 const COMMENTARY_CACHE_LIMIT = 150;
 
 let quotaCooldownUntil = 0;
+let lastWarnKey = "";
 const commentaryCache = new Map();
+
+function warnOnce(key, message) {
+    if (lastWarnKey === key) return;
+    lastWarnKey = key;
+    console.warn(message);
+}
 
 // Deterministic pre-filter for obvious abuse, harassment, and threats.
 // Uses word boundaries so normal words & cricket banter ("pass", "class", "attack") are never flagged.
@@ -87,20 +96,45 @@ export async function callGemini({
         if (res.status === 429) {
             // Pause LLM calls briefly instead of hammering a rate-limited free-tier key
             quotaCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
-            console.warn(
+            warnOnce(
+                "429",
                 `Gemini quota hit (429) — falling back locally for ${QUOTA_COOLDOWN_MS / 1000}s`
             );
             return null;
         }
 
-        if (!res.ok) {
-            console.warn(`Gemini API error (${res.status}) — using fallback`);
+        if (res.status === 503) {
+            quotaCooldownUntil = Date.now() + UNAVAILABLE_COOLDOWN_MS;
+            warnOnce(
+                "503",
+                `Gemini temporarily unavailable (503) — falling back for ${UNAVAILABLE_COOLDOWN_MS / 1000}s`
+            );
             return null;
         }
 
+        if (res.status === 404 || res.status === 401 || res.status === 403) {
+            quotaCooldownUntil = Date.now() + MODEL_ERROR_COOLDOWN_MS;
+            warnOnce(
+                `${res.status}:${model}`,
+                `Gemini API error (${res.status}) for model "${model}" — check GEMINI_API_KEY/GEMINI_MODEL. Using fallback for ${MODEL_ERROR_COOLDOWN_MS / 1000}s.`
+            );
+            return null;
+        }
+
+        if (!res.ok) {
+            warnOnce(
+                `http:${res.status}`,
+                `Gemini API error (${res.status}) — using fallback`
+            );
+            return null;
+        }
+
+        // Reset warning latch on success so future errors surface once cleanly
+        lastWarnKey = "";
         const data = await res.json();
         const text =
             data?.candidates?.[0]?.content?.parts
+                ?.filter((p) => !p.thought)
                 ?.map((p) => p.text || "")
                 .join("")
                 .trim() || "";

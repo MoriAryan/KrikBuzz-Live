@@ -1,0 +1,192 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+    calculatePredictionPoints,
+    calcRequiredRunRate,
+    calcRunRate,
+    computePlayerStats,
+    formatBallBadge,
+    formatOvers,
+    getBucketForRuns,
+} from "../services/scoring.service.js";
+import {
+    answerFromFactsFallback,
+    checkModerationFallback,
+} from "../services/ai.service.js";
+import { createSlidingWindowLimiter } from "../middlewares/rateLimit.middleware.js";
+
+test("cricket overs & run rate calculations", () => {
+    assert.equal(formatOvers(0), "0.0");
+    assert.equal(formatOvers(5), "0.5");
+    assert.equal(formatOvers(6), "1.0");
+    assert.equal(formatOvers(14), "2.2");
+    assert.equal(calcRunRate(0, 0), 0);
+    assert.equal(calcRunRate(30, 30), 6);
+    assert.equal(calcRunRate(45, 27), 10);
+    assert.equal(calcRequiredRunRate(100, 70, 90, 20), 6);
+    assert.equal(calcRequiredRunRate(null, 50, 30, 20), null);
+});
+
+test("player stats exclude wides, leg-byes from bowler, and run-outs from wickets", () => {
+    const deliveries = [
+        {
+            batter: "A",
+            bowler: "X",
+            batterRuns: 4,
+            extras: { type: "NONE", runs: 0 },
+            isLegalDelivery: true,
+            wicket: { isWicket: false },
+        },
+        {
+            batter: "A",
+            bowler: "X",
+            batterRuns: 0,
+            extras: { type: "WIDE", runs: 1 },
+            isLegalDelivery: false,
+            wicket: { isWicket: false },
+        },
+        {
+            batter: "A",
+            bowler: "X",
+            batterRuns: 0,
+            extras: { type: "LEG_BYE", runs: 2 },
+            isLegalDelivery: true,
+            wicket: { isWicket: false },
+        },
+        {
+            batter: "A",
+            bowler: "X",
+            batterRuns: 0,
+            extras: { type: "NONE", runs: 0 },
+            isLegalDelivery: true,
+            wicket: { isWicket: true, dismissalType: "RUN_OUT", playerOut: "A" },
+        },
+    ];
+
+    const stats = computePlayerStats(deliveries);
+    assert.equal(stats.batting[0].runs, 4);
+    assert.equal(stats.batting[0].balls, 3);
+    assert.equal(stats.batting[0].fours, 1);
+    assert.equal(stats.batting[0].isOut, true);
+    assert.equal(stats.bowling[0].legalBalls, 3);
+    assert.equal(stats.bowling[0].runsConceded, 5);
+    assert.equal(stats.bowling[0].wickets, 0);
+    assert.equal(formatBallBadge({ extras: { type: "WIDE", runs: 1 } }), "Wd");
+    assert.equal(formatBallBadge({ wicket: { isWicket: true } }), "W");
+});
+
+test("prediction bucket boundaries & 10/3/0 scoring", () => {
+    assert.equal(getBucketForRuns(0), "0-5");
+    assert.equal(getBucketForRuns(5), "0-5");
+    assert.equal(getBucketForRuns(6), "6-10");
+    assert.equal(getBucketForRuns(10), "6-10");
+    assert.equal(getBucketForRuns(11), "11+");
+    assert.equal(getBucketForRuns(24), "11+");
+
+    assert.equal(calculatePredictionPoints("0-5", "0-5"), 10);
+    assert.equal(calculatePredictionPoints("11+", "11+"), 10);
+    assert.equal(calculatePredictionPoints("6-10", "11+"), 3);
+    assert.equal(calculatePredictionPoints("0-5", "6-10"), 3);
+    assert.equal(calculatePredictionPoints("0-5", "11+"), 0);
+    assert.equal(calculatePredictionPoints("11+", "0-5"), 0);
+});
+
+test("moderation pre-filter blocks abuse while allowing cricket banter", () => {
+    assert.equal(
+        checkModerationFallback("What a killer yorker! Class bowling!").allowed,
+        true
+    );
+    assert.equal(
+        checkModerationFallback("Please pass the scoreboard").allowed,
+        true
+    );
+    assert.equal(
+        checkModerationFallback("you are a fucking idiot").allowed,
+        false
+    );
+    assert.equal(
+        checkModerationFallback("chutiya umpiring").allowed,
+        false
+    );
+    assert.equal(checkModerationFallback("go die loser").allowed, false);
+});
+
+test("Ask the Match fallback stays grounded and refuses off-topic questions", () => {
+    const facts = {
+        match: { id: "demo", title: "India vs Australia", status: "LIVE" },
+        currentInnings: {
+            inningsNumber: 1,
+            battingTeam: "India",
+            bowlingTeam: "Australia",
+            runs: 78,
+            wickets: 2,
+            overs: "8.3",
+            runRate: 9.18,
+            target: null,
+            extras: { wides: 2, noBalls: 1, byes: 0, legByes: 1, total: 4 },
+        },
+        topScorer: {
+            name: "V. Kohli",
+            runs: 42,
+            balls: 25,
+            fours: 5,
+            sixes: 2,
+            strikeRate: 168.0,
+        },
+        topWicketTaker: {
+            name: "M. Starc",
+            wickets: 2,
+            runsConceded: 18,
+            overs: "2.3",
+            economy: 7.2,
+        },
+        boundaries: { fours: 8, sixes: 3 },
+        lastOver: {
+            overNumber: 8,
+            runs: 11,
+            wickets: 0,
+            balls: ["1", "4", "0", "2", "4", "0"],
+        },
+        recentWickets: [],
+    };
+
+    const top = answerFromFactsFallback("Who is the top scorer?", facts);
+    assert.match(top, /V\. Kohli/);
+    assert.match(top, /42/);
+
+    const refusal = answerFromFactsFallback(
+        "Who won the 2011 World Cup?",
+        facts
+    );
+    assert.match(refusal, /only answer|doesn't contain/i);
+});
+
+test("sliding window rate limiter allows 5 and blocks 6th with 429", () => {
+    const limiter = createSlidingWindowLimiter({
+        maxRequests: 5,
+        windowMs: 10_000,
+    });
+
+    const req = { user: { _id: "u1" }, ip: "127.0.0.1" };
+    const headers = {};
+    const res = {
+        setHeader(k, v) {
+            headers[k] = v;
+        },
+    };
+
+    let lastErr = null;
+    for (let i = 0; i < 6; i++) {
+        lastErr = null;
+        limiter(req, res, (err) => {
+            lastErr = err || null;
+        });
+        if (i < 5) {
+            assert.equal(lastErr, null, `request #${i + 1} should pass`);
+        } else {
+            assert.ok(lastErr, "6th request should be blocked");
+            assert.equal(lastErr.statusCode, 429);
+            assert.ok(headers["Retry-After"], "Retry-After header expected");
+        }
+    }
+});
