@@ -10,8 +10,9 @@ Built solo for **AccioJob India AI Open — Round 2 (Full Stack Developer · Bui
 
 ## Live Links & Demo Credentials
 
-- **Frontend (Live):** *(add your deployed Vercel URL here)*
-- **Backend API (Live):** *(add your deployed Render URL here)*
+- **Frontend (Live):** https://krikbuzz-byaryan.vercel.app
+- **Backend API (Live):** https://krikbuzz-live-backend-780w.onrender.com
+- **Health Endpoint:** https://krikbuzz-live-backend-780w.onrender.com/api/health
 - **GitHub Repository:** https://github.com/MoriAryan/KrikBuzz-Live
 
 ### Test Logins (Seeded)

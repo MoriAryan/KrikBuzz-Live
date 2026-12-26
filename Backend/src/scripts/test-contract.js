@@ -134,16 +134,22 @@ async function main() {
     });
     check("POST /chat abusive -> 422", chatAbuse.status === 422);
 
-    // Exhaust 5/10s window
-    await req("/matches/demo/chat", { method: "POST", headers: fanHeaders, body: JSON.stringify({ text: "Ping 1" }) });
-    await req("/matches/demo/chat", { method: "POST", headers: fanHeaders, body: JSON.stringify({ text: "Ping 2" }) });
-    await req("/matches/demo/chat", { method: "POST", headers: fanHeaders, body: JSON.stringify({ text: "Ping 3" }) });
-    const chat429 = await req("/matches/demo/chat", {
-        method: "POST",
-        headers: fanHeaders,
-        body: JSON.stringify({ text: "Ping 4" }),
-    });
-    check("POST /chat burst -> 429", chat429.status === 429);
+    // Exhaust 5/10s window concurrently so network latency (e.g. India -> US Render) doesn't expire the window
+    const burst = await Promise.all(
+        [1, 2, 3, 4, 5, 6].map((n) =>
+            req("/matches/demo/chat", {
+                method: "POST",
+                headers: fanHeaders,
+                body: JSON.stringify({ text: `Burst ${n}` }),
+            })
+        )
+    );
+    const got429 = burst.some((r) => r.status === 429);
+    check(
+        "POST /chat burst -> 429",
+        got429,
+        `statuses=[${burst.map((r) => r.status).join(",")}]`
+    );
 
     // 8. Ask the Match (grounded + refusal)
     const ask = await req("/matches/demo/ask", {
