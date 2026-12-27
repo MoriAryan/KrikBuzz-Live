@@ -10,7 +10,7 @@ export function InningsSummaryCard({ summaries = [] }) {
             {visible.map((inn) => (
                 <article
                     key={`${inn.cycle}-${inn.inningsNumber}`}
-                    className="rounded-lg border border-kb-turf/35 bg-kb-surface p-4"
+                    className="kb-panel rounded-2xl border-kb-turf/35 p-4"
                 >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-kb-border pb-2">
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-kb-turf">

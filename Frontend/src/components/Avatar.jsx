@@ -41,7 +41,7 @@ export function Avatar({ avatarId = "turf-crease", name = "Fan", size = 32, clas
             height={size}
             viewBox="0 0 40 40"
             className={`shrink-0 border border-kb-border ${className}`}
-            style={{ borderRadius: "6px" }}
+            style={{ borderRadius: "9999px" }}
             aria-label={`${name} avatar`}
         >
             <rect width="40" height="40" fill={p.bg} />

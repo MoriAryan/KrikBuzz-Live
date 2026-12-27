@@ -254,7 +254,7 @@ export function ProfilePage() {
                 ].map((stat) => (
                     <div
                         key={stat.label}
-                        className="kb-card rounded-lg p-4"
+                        className="kb-panel rounded-2xl p-4"
                     >
                         <p className="font-mono text-[10px] uppercase tracking-wider text-kb-muted">
                             {stat.label}
@@ -272,7 +272,7 @@ export function ProfilePage() {
 
             <div className="grid gap-6 lg:grid-cols-5">
                 {/* Identity & Avatar Editor */}
-                <section className="kb-card rounded-lg p-5 lg:col-span-3">
+                <section className="kb-panel rounded-2xl p-5 lg:col-span-3">
                     <h2 className="font-display text-xl font-bold tracking-tight text-kb-ink">
                         Identity &amp; Avatar
                     </h2>
@@ -360,7 +360,7 @@ export function ProfilePage() {
                 </section>
 
                 {/* Preferences */}
-                <section className="kb-card space-y-5 rounded-lg p-5 lg:col-span-2">
+                <section className="kb-panel space-y-5 rounded-2xl p-5 lg:col-span-2">
                     <div>
                         <h2 className="font-display text-xl font-bold tracking-tight text-kb-ink">
                             Preferences
@@ -429,7 +429,7 @@ export function ProfilePage() {
             </div>
 
             {/* Recent Prediction History */}
-            <section className="kb-card rounded-lg p-5">
+            <section className="kb-panel rounded-2xl p-5">
                 <div className="flex items-center justify-between border-b border-kb-border pb-3">
                     <h2 className="font-display text-xl font-bold tracking-tight text-kb-ink">
                         Recent Over Predictions

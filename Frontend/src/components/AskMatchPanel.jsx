@@ -3,9 +3,9 @@ import { apiFetch } from "../lib/api.js";
 
 const SUGGESTED_QUESTIONS = [
     "Who is the top scorer?",
-    "Who is the top wicket-taker?",
-    "What happened in the last over?",
-    "What is the current run rate?",
+    "Top wicket-taker?",
+    "Last over recap?",
+    "Current run rate?",
 ];
 
 function getSpeechRecognitionCtor() {
@@ -13,23 +13,37 @@ function getSpeechRecognitionCtor() {
     return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
 
-function MicWaveformIcon({ listening }) {
+function MicIcon() {
     return (
         <svg
-            width="15"
-            height="15"
+            width="16"
+            height="16"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
+            strokeLinejoin="round"
             aria-hidden="true"
         >
-            <line x1="4" y1={listening ? "8" : "10"} x2="4" y2={listening ? "16" : "14"} />
-            <line x1="8" y1={listening ? "5" : "8"} x2="8" y2={listening ? "19" : "16"} />
-            <line x1="12" y1="4" x2="12" y2="20" />
-            <line x1="16" y1={listening ? "6" : "9"} x2="16" y2={listening ? "18" : "15"} />
-            <line x1="20" y1={listening ? "9" : "11"} x2="20" y2={listening ? "15" : "13"} />
+            <rect x="9" y="2.5" width="6" height="11" rx="3" />
+            <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+            <line x1="12" y1="17.5" x2="12" y2="21.5" />
+            <line x1="8.5" y1="21.5" x2="15.5" y2="21.5" />
+        </svg>
+    );
+}
+
+function StopSquareIcon() {
+    return (
+        <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+        >
+            <rect x="6" y="6" width="12" height="12" rx="2.5" />
         </svg>
     );
 }
@@ -63,7 +77,7 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
             if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
             copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1600);
         } catch {
-            // Clipboard unavailable in restricted context
+            // Clipboard unavailable
         }
     }
 
@@ -183,38 +197,38 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
     return (
         <section
             aria-label="Ask the Match stats assistant"
-            className="kb-card flex h-[30rem] flex-col overflow-hidden rounded-lg"
+            className="kb-panel flex h-[29rem] flex-col overflow-hidden rounded-2xl lg:h-[31rem]"
         >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-kb-border bg-kb-elevated/45 px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-kb-border px-4 py-3">
                 <div>
                     <div className="flex items-center gap-2">
                         <h2 className="font-display text-lg font-bold leading-none tracking-tight text-kb-ink">
                             Ask the Match
                         </h2>
-                        <span className="border border-kb-turf/40 bg-kb-turf-soft px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-kb-turf">
-                            Grounded Stats
+                        <span className="rounded-full border border-kb-turf/40 bg-kb-turf-soft px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-kb-turf">
+                            Grounded
                         </span>
                     </div>
-                    <p className="mt-1 font-mono text-[10px] text-kb-muted">
-                        Answers strictly from stored match deliveries — never invents future scores
+                    <p className="mt-0.5 font-mono text-[9.5px] text-kb-muted">
+                        Saved balls only — never invents scores
                     </p>
                 </div>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
                 {history.length === 0 ? (
-                    <div className="space-y-4">
+                    <div className="space-y-3 pt-1">
                         <p className="text-xs leading-relaxed text-kb-muted">
-                            Ask a factual question about the current innings, players, extras, or last over:
+                            Tap a quick question below or hit the mic to ask out loud:
                         </p>
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="flex flex-wrap gap-2">
                             {SUGGESTED_QUESTIONS.map((q) => (
                                 <button
                                     key={q}
                                     type="button"
                                     disabled={asking}
                                     onClick={() => submitQuestion(q)}
-                                    className="rounded-md border border-kb-border bg-kb-canvas/70 px-3 py-2.5 text-left text-xs font-medium text-kb-ink-soft transition hover:border-kb-turf hover:text-kb-ink disabled:opacity-50"
+                                    className="rounded-full border border-kb-border bg-kb-elevated/55 px-3 py-1.5 text-xs font-medium text-kb-ink-soft transition hover:border-kb-turf hover:bg-kb-turf-soft hover:text-kb-turf active:scale-95 disabled:opacity-50"
                                 >
                                     {q}
                                 </button>
@@ -222,33 +236,27 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
                         </div>
                     </div>
                 ) : (
-                    <div className="divide-y divide-kb-border rounded-md border border-kb-border bg-kb-canvas/45">
+                    <div className="space-y-3">
                         {history.map((item) => (
-                            <article key={item.id} className="space-y-2 p-3.5">
-                                <div className="flex items-start gap-2.5">
-                                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-kb-border-strong bg-kb-elevated font-mono text-[10px] font-bold text-kb-ink">
-                                        Q
-                                    </span>
-                                    <p className="text-xs font-semibold text-kb-ink">
+                            <article key={item.id} className="space-y-1.5">
+                                <div className="flex justify-end">
+                                    <p className="max-w-[86%] rounded-2xl rounded-br-sm bg-kb-elevated px-3.5 py-2 text-xs font-semibold text-kb-ink">
                                         {item.question}
                                     </p>
                                 </div>
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="flex items-start gap-2.5">
-                                        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-kb-turf/45 bg-kb-turf-soft font-mono text-[10px] font-bold text-kb-turf">
-                                            A
-                                        </span>
-                                        <p className="text-xs leading-relaxed text-kb-ink-soft sm:text-[13px]">
-                                            {item.answer}
-                                        </p>
+                                <div className="rounded-2xl rounded-bl-sm border border-kb-turf/30 bg-kb-turf-soft/65 p-3">
+                                    <p className="text-xs leading-relaxed text-kb-ink sm:text-[13px]">
+                                        {item.answer}
+                                    </p>
+                                    <div className="mt-1.5 flex justify-end">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleCopy(item)}
+                                            className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold text-kb-turf transition hover:bg-kb-turf/15"
+                                        >
+                                            {copiedId === item.id ? "Copied" : "Copy"}
+                                        </button>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleCopy(item)}
-                                        className="shrink-0 rounded-sm border border-kb-border px-2 py-0.5 font-mono text-[10px] text-kb-muted transition hover:border-kb-border-strong hover:text-kb-ink"
-                                    >
-                                        {copiedId === item.id ? "Copied" : "Copy"}
-                                    </button>
                                 </div>
                             </article>
                         ))}
@@ -257,23 +265,36 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
 
                 {asking && (
                     <div className="flex items-center gap-2 font-mono text-[11px] text-kb-muted">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-kb-turf" />
-                        <span>Querying match ledger...</span>
-                    </div>
-                )}
-
-                {listening && (
-                    <div className="flex items-center gap-2 font-mono text-[11px] text-kb-cherry">
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-kb-cherry" />
-                        <span>Listening — ask one question</span>
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-kb-turf" />
+                        <span>Checking saved scorecard...</span>
                     </div>
                 )}
             </div>
 
+            {/* Live listening banner (especially intuitive on mobile!) */}
+            {listening && (
+                <div
+                    role="status"
+                    className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-full border border-kb-cherry/45 bg-kb-cherry-soft px-3.5 py-1.5 text-[11px] font-semibold text-kb-cherry"
+                >
+                    <span className="flex items-center gap-2">
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-kb-cherry" />
+                        Listening... ask one question
+                    </span>
+                    <button
+                        type="button"
+                        onClick={toggleVoiceInput}
+                        className="underline"
+                    >
+                        Stop
+                    </button>
+                </div>
+            )}
+
             {error && (
                 <p
                     role="alert"
-                    className="mx-3 mb-2 rounded-md border border-kb-cherry/40 bg-kb-cherry-soft px-3 py-2 text-[11px] text-kb-cherry"
+                    className="mx-3 mb-2 rounded-xl border border-kb-cherry/40 bg-kb-cherry-soft px-3 py-2 text-[11px] text-kb-cherry"
                 >
                     {error}
                 </p>
@@ -281,46 +302,56 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
 
             <form
                 onSubmit={handleSubmit}
-                className="flex items-center gap-2 border-t border-kb-border bg-kb-canvas/55 p-3"
+                className="border-t border-kb-border bg-kb-canvas/60 p-3"
             >
-                <label htmlFor="ask-input" className="sr-only">
-                    Ask a question about this match
-                </label>
-                <input
-                    id="ask-input"
-                    type="text"
-                    maxLength={300}
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Ask about score, top scorer, extras..."
-                    className="flex-1 rounded-md border border-kb-border bg-kb-surface px-3 py-2 text-xs text-kb-ink placeholder-kb-muted/65 focus:border-kb-turf focus:outline-none"
-                />
-                {speechSupported && (
+                <div className="flex items-center gap-1.5 rounded-full border border-kb-border bg-kb-surface p-1 pl-3.5 focus-within:border-kb-turf">
+                    <label htmlFor="ask-input" className="sr-only">
+                        Ask a question about this match
+                    </label>
+                    <input
+                        id="ask-input"
+                        type="text"
+                        maxLength={300}
+                        value={question}
+                        onChange={(e) => setQuestion(e.target.value)}
+                        placeholder={
+                            listening ? "Speak now..." : "Ask score, scorer, extras..."
+                        }
+                        className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-kb-ink placeholder-kb-muted/70 focus:outline-none"
+                    />
+                    {speechSupported && (
+                        <button
+                            type="button"
+                            onClick={toggleVoiceInput}
+                            disabled={asking}
+                            aria-label={
+                                listening ? "Stop voice input" : "Ask using microphone"
+                            }
+                            aria-pressed={listening}
+                            title={listening ? "Stop listening" : "Speak a question"}
+                            className={`group relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition active:scale-95 ${
+                                listening
+                                    ? "border-kb-cherry bg-kb-cherry-solid text-white"
+                                    : "border-kb-border bg-kb-elevated text-kb-ink-soft hover:border-kb-turf hover:bg-kb-turf-soft hover:text-kb-turf"
+                            }`}
+                        >
+                            {listening && (
+                                <span
+                                    aria-hidden="true"
+                                    className="kb-mic-ring pointer-events-none absolute inset-0 rounded-full border border-kb-cherry"
+                                />
+                            )}
+                            {listening ? <StopSquareIcon /> : <MicIcon />}
+                        </button>
+                    )}
                     <button
-                        type="button"
-                        onClick={toggleVoiceInput}
-                        disabled={asking}
-                        aria-label={listening ? "Stop voice input" : "Ask using voice"}
-                        title={listening ? "Stop listening" : "Ask using voice"}
-                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-2 font-mono text-[11px] font-semibold transition ${
-                            listening
-                                ? "border-kb-cherry bg-kb-cherry-soft text-kb-cherry"
-                                : "border-kb-border bg-kb-surface text-kb-muted hover:border-kb-turf hover:text-kb-ink"
-                        }`}
+                        type="submit"
+                        disabled={asking || !question.trim()}
+                        className="shrink-0 rounded-full bg-kb-turf px-3.5 py-1.5 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                        <MicWaveformIcon listening={listening} />
-                        <span className="hidden sm:inline">
-                            {listening ? "Stop" : "Voice"}
-                        </span>
+                        Ask
                     </button>
-                )}
-                <button
-                    type="submit"
-                    disabled={asking || !question.trim()}
-                    className="shrink-0 rounded-md bg-kb-turf px-3.5 py-2 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    Ask
-                </button>
+                </div>
             </form>
         </section>
     );

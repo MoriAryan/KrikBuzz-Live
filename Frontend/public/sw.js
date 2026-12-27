@@ -1,4 +1,4 @@
-const CACHE_NAME = "krikbuzz-shell-v2";
+const CACHE_NAME = "krikbuzz-shell-v3";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icon-krikbuzz.svg"];
 
 self.addEventListener("install", (event) => {

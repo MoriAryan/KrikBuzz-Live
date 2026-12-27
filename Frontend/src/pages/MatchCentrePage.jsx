@@ -14,6 +14,7 @@ import { LeaderboardPanel } from "../components/LeaderboardPanel.jsx";
 import { ChatPanel } from "../components/ChatPanel.jsx";
 import { AskMatchPanel } from "../components/AskMatchPanel.jsx";
 import { InningsSummaryCard } from "../components/InningsSummaryCard.jsx";
+import { StumpsIcon } from "../components/CricketArt.jsx";
 
 function updatePlayerStatsWithBall(prevStats, ball) {
     const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
@@ -96,7 +97,7 @@ function ScorecardTable({ playerStats }) {
 
     if (!batting.length && !bowling.length) {
         return (
-            <p className="rounded-lg border border-dashed border-kb-border bg-kb-surface/60 p-6 text-center text-xs text-kb-muted">
+            <p className="rounded-2xl border border-dashed border-kb-border bg-kb-surface/60 p-8 text-center text-xs text-kb-muted">
                 Scorecard stats will appear once deliveries are bowled.
             </p>
         );
@@ -104,22 +105,22 @@ function ScorecardTable({ playerStats }) {
 
     return (
         <div className="space-y-4">
-            <div className="overflow-x-auto rounded-lg border border-kb-border bg-kb-surface">
+            <div className="kb-panel overflow-x-auto rounded-2xl">
                 <table className="w-full text-left text-xs">
-                    <thead className="border-b border-kb-border bg-kb-elevated/60 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
+                    <thead className="border-b border-kb-border bg-kb-elevated/55 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
                         <tr>
-                            <th className="px-3.5 py-2.5">Batter</th>
-                            <th className="px-2 py-2.5 text-right">R</th>
-                            <th className="px-2 py-2.5 text-right">B</th>
-                            <th className="px-2 py-2.5 text-right">4s</th>
-                            <th className="px-2 py-2.5 text-right">6s</th>
-                            <th className="px-3.5 py-2.5 text-right">SR</th>
+                            <th className="px-4 py-3">Batter</th>
+                            <th className="px-2 py-3 text-right">R</th>
+                            <th className="px-2 py-3 text-right">B</th>
+                            <th className="px-2 py-3 text-right">4s</th>
+                            <th className="px-2 py-3 text-right">6s</th>
+                            <th className="px-4 py-3 text-right">SR</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-kb-border">
+                    <tbody className="divide-y divide-kb-border/70">
                         {batting.map((b) => (
                             <tr key={b.name} className="text-kb-ink-soft hover:bg-kb-elevated/35">
-                                <td className="px-3.5 py-2.5">
+                                <td className="px-4 py-2.5">
                                     <span className="font-semibold text-kb-ink">{b.name}</span>
                                     {b.isOut && (
                                         <span className="ml-2 font-mono text-[10px] uppercase text-kb-cherry">
@@ -139,7 +140,7 @@ function ScorecardTable({ playerStats }) {
                                 <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {b.sixes}
                                 </td>
-                                <td className="kb-tabular px-3.5 py-2.5 text-right font-mono text-kb-muted">
+                                <td className="kb-tabular px-4 py-2.5 text-right font-mono text-kb-muted">
                                     {b.strikeRate}
                                 </td>
                             </tr>
@@ -148,21 +149,21 @@ function ScorecardTable({ playerStats }) {
                 </table>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-kb-border bg-kb-surface">
+            <div className="kb-panel overflow-x-auto rounded-2xl">
                 <table className="w-full text-left text-xs">
-                    <thead className="border-b border-kb-border bg-kb-elevated/60 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
+                    <thead className="border-b border-kb-border bg-kb-elevated/55 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
                         <tr>
-                            <th className="px-3.5 py-2.5">Bowler</th>
-                            <th className="px-2 py-2.5 text-right">O</th>
-                            <th className="px-2 py-2.5 text-right">R</th>
-                            <th className="px-2 py-2.5 text-right">W</th>
-                            <th className="px-3.5 py-2.5 text-right">Econ</th>
+                            <th className="px-4 py-3">Bowler</th>
+                            <th className="px-2 py-3 text-right">O</th>
+                            <th className="px-2 py-3 text-right">R</th>
+                            <th className="px-2 py-3 text-right">W</th>
+                            <th className="px-4 py-3 text-right">Econ</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-kb-border">
+                    <tbody className="divide-y divide-kb-border/70">
                         {bowling.map((bw) => (
                             <tr key={bw.name} className="text-kb-ink-soft hover:bg-kb-elevated/35">
-                                <td className="px-3.5 py-2.5 font-semibold text-kb-ink">
+                                <td className="px-4 py-2.5 font-semibold text-kb-ink">
                                     {bw.name}
                                 </td>
                                 <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
@@ -174,7 +175,7 @@ function ScorecardTable({ playerStats }) {
                                 <td className="kb-tabular px-2 py-2.5 text-right font-mono font-bold text-kb-ink">
                                     {bw.wickets}
                                 </td>
-                                <td className="kb-tabular px-3.5 py-2.5 text-right font-mono text-kb-muted">
+                                <td className="kb-tabular px-4 py-2.5 text-right font-mono text-kb-muted">
                                     {bw.economy.toFixed(2)}
                                 </td>
                             </tr>
@@ -186,14 +187,60 @@ function ScorecardTable({ playerStats }) {
     );
 }
 
-const TABS = [
+const DESK_VIEWS = [
     { id: "feed", label: "Live Feed" },
     { id: "scorecard", label: "Scorecard" },
-    { id: "chat", label: "Fan Chat" },
-    { id: "ask", label: "Ask Match" },
-    { id: "predictions", label: "Predictions", mobileOnly: true },
-    { id: "leaderboard", label: "Leaderboard", mobileOnly: true },
 ];
+
+const RAIL_VIEWS = [
+    { id: "chat", label: "Chat" },
+    { id: "ask", label: "Ask Match" },
+    { id: "picks", label: "Picks & Board" },
+];
+
+const MOBILE_DOCK = [
+    { id: "feed", label: "Feed" },
+    { id: "scorecard", label: "Score" },
+    { id: "chat", label: "Chat" },
+    { id: "ask", label: "Ask" },
+    { id: "picks", label: "Picks" },
+];
+
+function DockIcon({ id }) {
+    if (id === "feed") return <StumpsIcon size={17} />;
+    if (id === "scorecard") {
+        return (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+                <line x1="9" y1="10" x2="9" y2="20" />
+            </svg>
+        );
+    }
+    if (id === "chat") {
+        return (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+            </svg>
+        );
+    }
+    if (id === "ask") {
+        return (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+                <line x1="12" y1="17.5" x2="12" y2="21.5" />
+            </svg>
+        );
+    }
+    return (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <line x1="6" y1="20" x2="6" y2="13" />
+            <line x1="12" y1="20" x2="12" y2="7" />
+            <line x1="18" y1="20" x2="18" y2="11" />
+        </svg>
+    );
+}
 
 export function MatchCentrePage() {
     const { id } = useParams();
@@ -221,7 +268,9 @@ export function MatchCentrePage() {
             return false;
         }
     });
-    const [activeTab, setActiveTab] = useState("feed");
+    const [desktopMainView, setDesktopMainView] = useState("feed");
+    const [desktopRailView, setDesktopRailView] = useState("chat");
+    const [mobileView, setMobileView] = useState("feed");
     const [simulating, setSimulating] = useState(false);
     const alertsRef = useRef(alertsEnabled);
     const toastTimerRef = useRef(null);
@@ -743,7 +792,7 @@ export function MatchCentrePage() {
     const visibleTotalPoints = isAuthenticated ? totalPoints : 0;
 
     return (
-        <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+        <main className="mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-5 sm:px-6 lg:pb-10">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
                     to="/"
@@ -812,7 +861,7 @@ export function MatchCentrePage() {
                 <div
                     role="alert"
                     aria-live="assertive"
-                    className="kb-banner-in fixed bottom-4 right-4 z-50 max-w-xs rounded-lg border border-kb-cherry bg-kb-surface p-4 shadow-xl"
+                    className="kb-banner-in fixed bottom-20 right-4 left-4 z-50 max-w-xs rounded-2xl border border-kb-cherry bg-kb-surface p-4 shadow-xl sm:left-auto lg:bottom-4"
                 >
                     <div className="flex items-start justify-between gap-3">
                         <div>
@@ -860,66 +909,71 @@ export function MatchCentrePage() {
 
             <InningsSummaryCard summaries={matchData.innings || []} />
 
-            {/* Editorial underline tab bar with keyboard arrow navigation */}
-            <div
-                role="tablist"
-                aria-label="Match views"
-                onKeyDown={(e) => {
-                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                    e.preventDefault();
-                    const idx = TABS.findIndex((t) => t.id === activeTab);
-                    const delta = e.key === "ArrowRight" ? 1 : -1;
-                    const nextIdx = (idx + delta + TABS.length) % TABS.length;
-                    setActiveTab(TABS[nextIdx].id);
-                }}
-                className="flex gap-1 overflow-x-auto border-b border-kb-border"
-            >
-                {TABS.map((tab) => (
-                    <button
-                        key={tab.id}
-                        id={`tab-${tab.id}`}
-                        role="tab"
-                        aria-selected={activeTab === tab.id}
-                        aria-controls={`panel-${tab.id}`}
-                        tabIndex={activeTab === tab.id ? 0 : -1}
-                        type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`${
-                            tab.mobileOnly ? "lg:hidden" : ""
-                        } shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition ${
-                            activeTab === tab.id
-                                ? "border-kb-turf text-kb-ink"
-                                : "border-transparent text-kb-muted hover:text-kb-ink"
-                        }`}
+            {/* Desktop Split Matchday Desk: Live Feed/Scorecard on left + Sticky Chat/Ask/Picks rail on right */}
+            <div className="hidden gap-6 lg:grid lg:grid-cols-12 lg:items-start">
+                <section className="space-y-4 lg:col-span-7">
+                    <div
+                        role="tablist"
+                        aria-label="Match action view"
+                        className="inline-flex rounded-full border border-kb-border bg-kb-surface p-1"
                     >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
+                        {DESK_VIEWS.map((tab) => (
+                            <button
+                                key={tab.id}
+                                role="tab"
+                                aria-selected={desktopMainView === tab.id}
+                                type="button"
+                                onClick={() => setDesktopMainView(tab.id)}
+                                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                                    desktopMainView === tab.id
+                                        ? "bg-kb-turf text-kb-turf-ink"
+                                        : "text-kb-muted hover:text-kb-ink"
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
-                <div
-                    id={`panel-${activeTab}`}
-                    role="tabpanel"
-                    aria-labelledby={`tab-${activeTab}`}
-                    className="lg:col-span-2"
-                >
-                    {activeTab === "scorecard" ? (
+                    {desktopMainView === "scorecard" ? (
                         <ScorecardTable playerStats={playerStats} />
-                    ) : activeTab === "chat" ? (
-                        <ChatPanel
-                            matchId={id}
-                            messages={chatMessages}
-                            onMessageSent={handleChatMessageSent}
-                        />
-                    ) : activeTab === "ask" ? (
+                    ) : (
+                        <BallFeed balls={recentBalls} />
+                    )}
+                </section>
+
+                <aside className="space-y-3 lg:sticky lg:top-16 lg:col-span-5">
+                    <div
+                        role="tablist"
+                        aria-label="Crowd and stats desk"
+                        className="grid grid-cols-3 gap-1 rounded-full border border-kb-border bg-kb-surface p-1"
+                    >
+                        {RAIL_VIEWS.map((tab) => (
+                            <button
+                                key={tab.id}
+                                role="tab"
+                                aria-selected={desktopRailView === tab.id}
+                                type="button"
+                                onClick={() => setDesktopRailView(tab.id)}
+                                className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition ${
+                                    desktopRailView === tab.id
+                                        ? "bg-kb-elevated text-kb-ink"
+                                        : "text-kb-muted hover:text-kb-ink"
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {desktopRailView === "ask" ? (
                         <AskMatchPanel
                             matchId={id}
                             history={askHistory}
                             onAddEntry={handleAskEntry}
                         />
-                    ) : activeTab === "predictions" ? (
-                        <div className="lg:hidden">
+                    ) : desktopRailView === "picks" ? (
+                        <div className="space-y-4">
                             <PredictionsPanel
                                 match={match}
                                 currentInnings={currentInnings}
@@ -928,35 +982,84 @@ export function MatchCentrePage() {
                                 totalPoints={visibleTotalPoints}
                                 onPredictionCreated={handlePredictionCreated}
                             />
-                        </div>
-                    ) : activeTab === "leaderboard" ? (
-                        <div className="lg:hidden">
                             <LeaderboardPanel
                                 leaderboard={leaderboard}
                                 lastSettled={lastSettled}
                             />
                         </div>
                     ) : (
-                        <BallFeed balls={recentBalls} />
+                        <ChatPanel
+                            matchId={id}
+                            messages={chatMessages}
+                            onMessageSent={handleChatMessageSent}
+                        />
                     )}
-                </div>
-
-                {/* Desktop side rail: Predictions + Leaderboard always visible */}
-                <aside className="hidden lg:block space-y-4">
-                    <PredictionsPanel
-                        match={match}
-                        currentInnings={currentInnings}
-                        currentOver={currentOver}
-                        myPredictions={visibleMyPredictions}
-                        totalPoints={visibleTotalPoints}
-                        onPredictionCreated={handlePredictionCreated}
-                    />
-                    <LeaderboardPanel
-                        leaderboard={leaderboard}
-                        lastSettled={lastSettled}
-                    />
                 </aside>
             </div>
+
+            {/* Mobile single-column view driven by sticky bottom thumb-zone dock */}
+            <div className="lg:hidden">
+                {mobileView === "scorecard" ? (
+                    <ScorecardTable playerStats={playerStats} />
+                ) : mobileView === "chat" ? (
+                    <ChatPanel
+                        matchId={id}
+                        messages={chatMessages}
+                        onMessageSent={handleChatMessageSent}
+                    />
+                ) : mobileView === "ask" ? (
+                    <AskMatchPanel
+                        matchId={id}
+                        history={askHistory}
+                        onAddEntry={handleAskEntry}
+                    />
+                ) : mobileView === "picks" ? (
+                    <div className="space-y-4">
+                        <PredictionsPanel
+                            match={match}
+                            currentInnings={currentInnings}
+                            currentOver={currentOver}
+                            myPredictions={visibleMyPredictions}
+                            totalPoints={visibleTotalPoints}
+                            onPredictionCreated={handlePredictionCreated}
+                        />
+                        <LeaderboardPanel
+                            leaderboard={leaderboard}
+                            lastSettled={lastSettled}
+                        />
+                    </div>
+                ) : (
+                    <BallFeed balls={recentBalls} />
+                )}
+            </div>
+
+            {/* Mobile thumb-zone sticky dock */}
+            <nav
+                aria-label="Match navigation"
+                className="fixed inset-x-0 bottom-0 z-30 border-t border-kb-border bg-kb-canvas/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+            >
+                <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+                    {MOBILE_DOCK.map((item) => {
+                        const active = mobileView === item.id;
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                aria-current={active ? "page" : undefined}
+                                onClick={() => setMobileView(item.id)}
+                                className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition active:scale-95 ${
+                                    active
+                                        ? "bg-kb-turf-soft text-kb-turf"
+                                        : "text-kb-muted"
+                                }`}
+                            >
+                                <DockIcon id={item.id} />
+                                <span>{item.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </nav>
         </main>
     );
 }

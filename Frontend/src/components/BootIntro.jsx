@@ -3,8 +3,8 @@ import { useBoot } from "../context/BootContext.jsx";
 import { BrandMark } from "./BrandLogo.jsx";
 
 const INTRO_SESSION_KEY = "krikbuzz-intro-seen";
-const MIN_INTRO_MS = 1050;
-const MAX_INTRO_MS = 1850;
+const MIN_INTRO_MS = 2550;
+const MAX_INTRO_MS = 3600;
 
 function shouldShowIntro() {
     if (typeof window === "undefined") return false;
@@ -19,18 +19,31 @@ function shouldShowIntro() {
 }
 
 /**
- * Non-blocking boot intro overlay.
- * Renders ABOVE the already-mounted app so API/WS loading happens
- * underneath in parallel — exits as soon as the short lockup animation
- * completes AND the app signals ready (capped at MAX_INTRO_MS so a
- * slow cold server never traps the user).
+ * Lively non-blocking boot storyboard (~2.6s).
+ * Mounts over the live app so initial REST & WS calls happen underneath.
+ * Sequence: stumps sketch -> leather ball bowls & bounces with turf puff ->
+ * willow bat drives through -> krik[kb]buzz locks in on one italic baseline.
+ * Can also be replayed anytime via window event "krikbuzz:replay-intro".
  */
 export function BootIntro() {
     const { appReady } = useBoot();
+    const [runId, setRunId] = useState(0);
     const [visible, setVisible] = useState(shouldShowIntro);
     const [leaving, setLeaving] = useState(false);
     const [minElapsed, setMinElapsed] = useState(false);
     const [forceElapsed, setForceElapsed] = useState(false);
+
+    useEffect(() => {
+        const onReplay = () => {
+            setLeaving(false);
+            setMinElapsed(false);
+            setForceElapsed(false);
+            setRunId((n) => n + 1);
+            setVisible(true);
+        };
+        window.addEventListener("krikbuzz:replay-intro", onReplay);
+        return () => window.removeEventListener("krikbuzz:replay-intro", onReplay);
+    }, []);
 
     useEffect(() => {
         if (!visible) return;
@@ -42,7 +55,7 @@ export function BootIntro() {
             clearTimeout(minTimer);
             clearTimeout(maxTimer);
         };
-    }, [visible]);
+    }, [visible, runId]);
 
     useEffect(() => {
         if (!visible || leaving) return;
@@ -72,13 +85,14 @@ export function BootIntro() {
             // ignore
         }
         setLeaving(true);
-        setTimeout(() => setVisible(false), 280);
+        setTimeout(() => setVisible(false), 380);
     }
 
     if (!visible) return null;
 
     return (
         <div
+            key={runId}
             role="status"
             aria-label="Loading KrikBuzz Live"
             onClick={dismiss}
@@ -86,45 +100,72 @@ export function BootIntro() {
                 leaving ? "kb-intro-leaving" : ""
             }`}
         >
-            {/* Subtle crease geometry background */}
+            {/* Ambient floodlight & outfield circles */}
             <svg
                 aria-hidden="true"
-                viewBox="0 0 800 400"
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.06]"
+                viewBox="0 0 800 500"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.09]"
                 preserveAspectRatio="xMidYMid slice"
             >
-                <line x1="0" y1="200" x2="800" y2="200" stroke="currentColor" strokeWidth="1.5" />
-                <line x1="300" y1="0" x2="300" y2="400" stroke="currentColor" strokeWidth="1" />
-                <line x1="500" y1="0" x2="500" y2="400" stroke="currentColor" strokeWidth="1" />
-                <circle cx="400" cy="200" r="140" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="6 6" />
+                <ellipse cx="400" cy="250" rx="310" ry="185" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="8 8" />
+                <ellipse cx="400" cy="250" rx="185" ry="108" fill="none" stroke="currentColor" strokeWidth="1" />
+                <rect x="348" y="182" width="104" height="136" rx="4" fill="none" stroke="currentColor" strokeWidth="1.2" />
             </svg>
 
-            <div className="relative flex items-center justify-center overflow-hidden px-6 py-4">
-                {/* Diagonal bat sweep accent */}
+            <div className="relative flex h-44 w-full max-w-md items-center justify-center overflow-hidden px-4">
+                {/* Sketched wooden stumps that fade out as wordmark locks */}
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 120 90"
+                    fill="none"
+                    className="kb-intro-stumps pointer-events-none absolute h-24 w-32 text-kb-amber"
+                >
+                    <line x1="20" y1="74" x2="100" y2="74" stroke="var(--kb-border-strong)" strokeWidth="2" />
+                    <line x1="48" y1="22" x2="48" y2="73" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                    <line x1="60" y1="20" x2="60" y2="73" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                    <line x1="72" y1="22" x2="72" y2="73" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                    <path d="M46 19H58M62 19H74" stroke="var(--kb-cherry)" strokeWidth="3" strokeLinecap="round" />
+                </svg>
+
+                {/* Turf bounce puff */}
                 <span
                     aria-hidden="true"
-                    className="kb-intro-bat pointer-events-none absolute h-2.5 w-64 rounded-full bg-kb-amber/80"
+                    className="kb-intro-puff pointer-events-none absolute h-2.5 w-14 rounded-full bg-kb-turf/45 blur-[2px]"
                 />
 
-                <div className="relative flex items-center gap-1 select-none">
-                    <span className="kb-intro-left font-display text-5xl font-extrabold italic tracking-tight text-kb-ink sm:text-6xl">
+                {/* Willow bat drive sweep */}
+                <span
+                    aria-hidden="true"
+                    className="kb-intro-bat pointer-events-none absolute h-3.5 w-48 rounded-full bg-gradient-to-r from-kb-amber/20 via-kb-amber to-kb-ink/80"
+                />
+
+                {/* Unified optical wordmark */}
+                <div className="relative flex items-center justify-center select-none leading-none">
+                    <span className="kb-intro-left kb-slant font-display text-5xl font-extrabold tracking-[-0.04em] text-kb-ink sm:text-6xl">
                         krik
                     </span>
-                    <span className="kb-intro-ball mx-1 inline-flex shrink-0">
-                        <BrandMark size={62} />
+                    <span className="kb-intro-ball mx-1 inline-flex shrink-0 drop-shadow-md">
+                        <BrandMark size={66} />
                     </span>
-                    <span className="kb-intro-right font-display text-5xl font-extrabold italic tracking-tight text-kb-turf sm:text-6xl">
+                    <span className="kb-intro-right kb-slant font-display text-5xl font-extrabold tracking-[-0.04em] text-kb-turf sm:text-6xl">
                         buzz
                     </span>
                 </div>
             </div>
 
-            <div className="mt-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-kb-muted">
-                <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-kb-turf" />
-                <span>{appReady ? "Ready" : "Syncing live feed"}</span>
+            <div className="kb-intro-tag mt-2 flex flex-col items-center gap-2">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.26em] text-kb-muted">
+                    Live ball by ball
+                </p>
+                <div className="flex items-center gap-2 text-[11px] text-kb-turf">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-kb-cherry" />
+                    <span className="font-mono text-[10px] uppercase tracking-widest">
+                        {appReady ? "Match ready" : "Opening the pitch"}
+                    </span>
+                </div>
             </div>
 
-            <p className="absolute bottom-6 font-mono text-[10px] uppercase tracking-[0.18em] text-kb-muted/70">
+            <p className="absolute bottom-7 font-mono text-[10px] uppercase tracking-[0.2em] text-kb-muted/75">
                 Tap anywhere to skip
             </p>
         </div>

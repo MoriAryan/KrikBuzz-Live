@@ -6,7 +6,7 @@ export function LeaderboardPanel({ leaderboard = [], lastSettled = null }) {
     return (
         <section
             aria-label="Prediction leaderboard"
-            className="kb-card space-y-3 rounded-lg p-4"
+            className="kb-panel space-y-3 rounded-2xl p-4"
         >
             <div className="flex items-center justify-between gap-2 border-b border-kb-border pb-2.5">
                 <h2 className="font-display text-lg font-bold tracking-tight text-kb-ink">

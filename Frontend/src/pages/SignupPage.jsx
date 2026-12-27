@@ -29,7 +29,7 @@ export function SignupPage() {
 
     return (
         <main className="mx-auto flex min-h-[calc(100vh-58px)] max-w-md items-center px-4 py-10">
-            <section className="kb-card w-full rounded-lg p-6 sm:p-7">
+            <section className="kb-card w-full rounded-2xl p-6 sm:p-8">
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-kb-turf">
                     Join the Stand
                 </p>
@@ -111,7 +111,7 @@ export function SignupPage() {
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full rounded-md bg-kb-turf px-4 py-2.5 text-sm font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong disabled:cursor-not-allowed disabled:opacity-50"
+                        className="w-full rounded-full bg-kb-turf px-4 py-2.5 text-sm font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {submitting ? "Creating account..." : "Sign up"}
                     </button>

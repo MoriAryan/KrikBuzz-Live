@@ -55,7 +55,7 @@ export function Navbar() {
                         onClick={toggleTheme}
                         aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
                         title={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-kb-border bg-kb-surface text-kb-muted transition hover:border-kb-border-strong hover:text-kb-ink"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-kb-border bg-kb-surface text-kb-muted transition hover:border-kb-border-strong hover:text-kb-ink active:scale-95"
                     >
                         <ThemeToggleIcon resolvedTheme={resolvedTheme} />
                     </button>
@@ -68,7 +68,7 @@ export function Navbar() {
                         <>
                             <Link
                                 to="/profile"
-                                className="inline-flex items-center gap-2 rounded-md border border-kb-border bg-kb-surface px-2 py-1 text-kb-ink transition hover:border-kb-border-strong"
+                                className="inline-flex items-center gap-2 rounded-full border border-kb-border bg-kb-surface py-0.5 pl-1 pr-2.5 text-kb-ink transition hover:border-kb-border-strong"
                             >
                                 <Avatar
                                     avatarId={user.avatar || "turf-crease"}
@@ -87,7 +87,7 @@ export function Navbar() {
                             <button
                                 type="button"
                                 onClick={handleLogout}
-                                className="rounded-md border border-kb-border px-2.5 py-1.5 text-xs font-medium text-kb-muted transition hover:border-kb-border-strong hover:text-kb-ink"
+                                className="rounded-full border border-kb-border px-3 py-1.5 text-xs font-semibold text-kb-muted transition hover:border-kb-border-strong hover:text-kb-ink"
                             >
                                 Log out
                             </button>
@@ -102,7 +102,7 @@ export function Navbar() {
                             </Link>
                             <Link
                                 to="/signup"
-                                className="rounded-md bg-kb-turf px-3 py-1.5 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong"
+                                className="rounded-full bg-kb-turf px-3.5 py-1.5 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong"
                             >
                                 Sign up
                             </Link>

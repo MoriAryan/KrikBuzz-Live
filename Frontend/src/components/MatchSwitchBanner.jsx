@@ -14,7 +14,7 @@ export function MatchSwitchBanner({ transition, onDismiss }) {
         <div
             role="status"
             aria-live="polite"
-            className="kb-banner-in flex flex-wrap items-center justify-between gap-3 rounded-md border border-kb-turf/45 bg-kb-surface px-4 py-3 text-xs shadow-sm"
+            className="kb-banner-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-kb-turf/45 bg-kb-surface px-4 py-3 text-xs shadow-sm"
         >
             <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">

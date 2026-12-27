@@ -76,7 +76,7 @@ export function PredictionsPanel({
     return (
         <section
             aria-label="Over predictions"
-            className="kb-card space-y-4 rounded-lg p-4"
+            className="kb-panel space-y-4 rounded-2xl p-4"
         >
             <div className="flex items-start justify-between gap-2 border-b border-kb-border pb-2.5">
                 <div>
