@@ -44,16 +44,20 @@ const getMatches = asyncHandler(async (_req, res) => {
     // 1. fetch all matches (LIVE first, then UPCOMING, then COMPLETED)
     const matches = await Match.find({}).sort({ createdAt: 1 }).lean();
 
-    // 2. fetch current-cycle innings for all matches in a single query
-    const inningsDocs = await Innings.find({
-        match: { $in: matches.map((m) => m._id) },
-    })
-        .sort({ inningsNumber: 1 })
-        .lean();
+    // 2. fetch ONLY current-cycle innings for all matches in a single indexed query
+    const cycleFilters = matches.map((m) => ({
+        match: m._id,
+        cycle: m.cycle,
+    }));
+    const inningsDocs = cycleFilters.length
+        ? await Innings.find({ $or: cycleFilters })
+              .sort({ inningsNumber: 1 })
+              .lean()
+        : [];
 
     const result = matches.map((match) => {
         const matchInnings = inningsDocs.filter(
-            (inn) => inn.match === match._id && inn.cycle === match.cycle
+            (inn) => inn.match === match._id
         );
         return serializeMatch(match, matchInnings);
     });
@@ -65,7 +69,10 @@ const getMatches = asyncHandler(async (_req, res) => {
 });
 
 const getMatchById = asyncHandler(async (req, res) => {
-    const matchId = req.params.id;
+    const matchId = String(req.params.id || "").trim();
+    if (!matchId || matchId.length > 64) {
+        throw new ApiError(400, "Invalid match ID");
+    }
 
     // 1. load match
     const match = await Match.findById(matchId).lean();
@@ -131,7 +138,10 @@ const getMatchById = asyncHandler(async (req, res) => {
 });
 
 const getMatchBalls = asyncHandler(async (req, res) => {
-    const matchId = req.params.id;
+    const matchId = String(req.params.id || "").trim();
+    if (!matchId || matchId.length > 64) {
+        throw new ApiError(400, "Invalid match ID");
+    }
     const rawSince = req.query.since ?? "0";
     const since = Number.parseInt(rawSince, 10);
 
@@ -158,7 +168,10 @@ const getMatchBalls = asyncHandler(async (req, res) => {
 });
 
 const simulateBall = asyncHandler(async (req, res) => {
-    const matchId = req.params.id;
+    const matchId = String(req.params.id || "").trim();
+    if (!matchId || matchId.length > 64) {
+        throw new ApiError(400, "Invalid match ID");
+    }
 
     const matchExists = await Match.exists({ _id: matchId });
     if (!matchExists) {

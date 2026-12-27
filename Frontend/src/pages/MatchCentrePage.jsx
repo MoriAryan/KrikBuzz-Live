@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../lib/api.js";
 import { getBallLabel } from "../lib/cricket.js";
@@ -11,6 +11,7 @@ import { PredictionsPanel } from "../components/PredictionsPanel.jsx";
 import { LeaderboardPanel } from "../components/LeaderboardPanel.jsx";
 import { ChatPanel } from "../components/ChatPanel.jsx";
 import { AskMatchPanel } from "../components/AskMatchPanel.jsx";
+import { InningsSummaryCard } from "../components/InningsSummaryCard.jsx";
 
 function updatePlayerStatsWithBall(prevStats, ball) {
     const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
@@ -205,14 +206,51 @@ export function MatchCentrePage() {
     const [askHistory, setAskHistory] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [isOfflineSnapshot, setIsOfflineSnapshot] = useState(false);
+    const [snapshotSavedAt, setSnapshotSavedAt] = useState(null);
+    const [wicketToast, setWicketToast] = useState(null);
+    const [alertsEnabled, setAlertsEnabled] = useState(() => {
+        try {
+            return localStorage.getItem("krikbuzz:wicketAlerts") === "1";
+        } catch {
+            return false;
+        }
+    });
     const [activeTab, setActiveTab] = useState("feed");
     const [simulating, setSimulating] = useState(false);
+    const alertsRef = useRef(alertsEnabled);
+    const toastTimerRef = useRef(null);
+
+    useEffect(() => {
+        alertsRef.current = alertsEnabled;
+    }, [alertsEnabled]);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        };
+    }, []);
+
+    // Persist latest match snapshot locally for PWA offline scorecard fallback
+    useEffect(() => {
+        if (!matchData || isOfflineSnapshot) return;
+        try {
+            localStorage.setItem(
+                `krikbuzz:snapshot:${id}`,
+                JSON.stringify({ savedAt: Date.now(), data: matchData })
+            );
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, [id, matchData, isOfflineSnapshot]);
 
     const loadMatch = useCallback(async () => {
         setError("");
         try {
             const data = await apiFetch(`/api/matches/${id}`);
             setMatchData(data);
+            setIsOfflineSnapshot(false);
+            setSnapshotSavedAt(null);
         } catch (err) {
             setError(err.message || "Could not load match");
         } finally {
@@ -239,10 +277,29 @@ export function MatchCentrePage() {
         let active = true;
         apiFetch(`/api/matches/${id}`)
             .then((data) => {
-                if (active) setMatchData(data);
+                if (!active) return;
+                setMatchData(data);
+                setIsOfflineSnapshot(false);
+                setSnapshotSavedAt(null);
             })
             .catch((err) => {
-                if (active) setError(err.message || "Could not load match");
+                if (!active) return;
+                // PWA offline fallback: show last cached scorecard instead of a dead error screen
+                try {
+                    const cached = localStorage.getItem(`krikbuzz:snapshot:${id}`);
+                    if (cached) {
+                        const parsed = JSON.parse(cached);
+                        if (parsed?.data) {
+                            setMatchData(parsed.data);
+                            setIsOfflineSnapshot(true);
+                            setSnapshotSavedAt(parsed.savedAt || null);
+                            return;
+                        }
+                    }
+                } catch {
+                    // Fall through to normal error banner
+                }
+                setError(err.message || "Could not load match");
             })
             .finally(() => {
                 if (active) setLoading(false);
@@ -281,9 +338,43 @@ export function MatchCentrePage() {
         };
     }, [id, isAuthenticated]);
 
+    const showWicketAlert = useCallback((ball) => {
+        const dismissal = (ball.wicketType || "out").toLowerCase().replace("_", " ");
+        const title = `WICKET! ${ball.playerOut || ball.batter} out`;
+        const body = `${dismissal} off ${ball.bowler} · Score: ${ball.score.runs}/${ball.score.wickets} (${ball.score.overs} ov)`;
+
+        setWicketToast({ title, body, seq: ball.seq });
+        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = window.setTimeout(() => {
+            setWicketToast(null);
+        }, 6000);
+
+        if (
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted"
+        ) {
+            try {
+                new Notification(title, {
+                    body,
+                    icon: "/icon-krikbuzz.svg",
+                    tag: `wicket-${ball.seq}`,
+                });
+            } catch {
+                // In-app toast already shown
+            }
+        }
+    }, []);
+
     const handleSocketEvent = useCallback(
         (event) => {
             if (event.type === "ball") {
+                if (
+                    event.isWicket &&
+                    !event.replay &&
+                    alertsRef.current
+                ) {
+                    showWicketAlert(event);
+                }
                 setMatchData((prev) => {
                     if (!prev) return prev;
                     if (prev.recentBalls.some((b) => b.seq === event.seq)) {
@@ -295,23 +386,54 @@ export function MatchCentrePage() {
                         (event.innings !== prev.currentInnings.inningsNumber ||
                             event.cycle !== prev.match.cycle);
 
+                    const maxOvers = prev.match.oversPerInnings || 20;
+                    const baseRuns =
+                        event.inningsState?.runs ?? event.score.runs;
+                    const baseWickets =
+                        event.inningsState?.wickets ?? event.score.wickets;
+                    const baseLegalBalls =
+                        event.inningsState?.legalBalls ?? event.score.legalBalls;
+                    const baseTarget =
+                        event.inningsState?.target ??
+                        prev.currentInnings?.target ??
+                        null;
+                    const ballsRemaining = Math.max(
+                        0,
+                        maxOvers * 6 - baseLegalBalls
+                    );
+                    const consistentOvers = `${Math.floor(baseLegalBalls / 6)}.${baseLegalBalls % 6}`;
+                    const consistentRunRate =
+                        baseLegalBalls > 0
+                            ? Number(((baseRuns * 6) / baseLegalBalls).toFixed(2))
+                            : 0;
+                    const consistentRRR =
+                        baseTarget && ballsRemaining > 0
+                            ? Number(
+                                  (
+                                      (Math.max(0, baseTarget - baseRuns) * 6) /
+                                      ballsRemaining
+                                  ).toFixed(2)
+                              )
+                            : null;
+
                     const nextInnings = event.inningsState
                         ? {
                               ...event.inningsState,
-                              overs:
-                                  event.score?.overs ??
-                                  event.inningsState.overs,
-                              runRate:
-                                  event.score?.runRate ??
-                                  event.inningsState.runRate,
+                              runs: baseRuns,
+                              wickets: baseWickets,
+                              legalBalls: baseLegalBalls,
+                              overs: consistentOvers,
+                              runRate: consistentRunRate,
+                              requiredRunRate: consistentRRR,
                           }
                         : {
                               ...prev.currentInnings,
-                              runs: event.score.runs,
-                              wickets: event.score.wickets,
-                              legalBalls: event.score.legalBalls,
-                              overs: event.score.overs,
-                              runRate: event.score.runRate,
+                              runs: baseRuns,
+                              wickets: baseWickets,
+                              legalBalls: baseLegalBalls,
+                              overs: consistentOvers,
+                              runRate: consistentRunRate,
+                              requiredRunRate: consistentRRR,
                               inningsNumber: event.innings,
                           };
 
@@ -405,6 +527,33 @@ export function MatchCentrePage() {
                 });
             }
 
+            if (event.type === "innings_summary" && event.summary) {
+                setMatchData((prev) => {
+                    if (!prev) return prev;
+                    const existing = prev.innings || [];
+                    const idx = existing.findIndex(
+                        (i) =>
+                            i.cycle === event.cycle &&
+                            i.inningsNumber === event.inningsNumber
+                    );
+                    const updatedEntry = {
+                        cycle: event.cycle,
+                        inningsNumber: event.inningsNumber,
+                        battingTeam: event.battingTeam,
+                        runs: event.runs,
+                        wickets: event.wickets,
+                        summary: event.summary,
+                    };
+                    const nextInningsList =
+                        idx >= 0
+                            ? existing.map((item, i) =>
+                                  i === idx ? { ...item, ...updatedEntry } : item
+                              )
+                            : [...existing, updatedEntry];
+                    return { ...prev, innings: nextInningsList };
+                });
+            }
+
             if (event.type === "match_cycle") {
                 setMatchData((prev) => {
                     if (!prev) return prev;
@@ -415,6 +564,7 @@ export function MatchCentrePage() {
                             cycle: event.cycle,
                             currentInningsNumber: 1,
                         },
+                        innings: event.innings ? [event.innings] : [],
                         currentInnings: event.innings,
                         playerStats: { batting: [], bowling: [] },
                         currentOver: { overNumber: 1, balls: [] },
@@ -423,7 +573,7 @@ export function MatchCentrePage() {
                 });
             }
         },
-        [isAuthenticated, loadMyPredictions]
+        [isAuthenticated, loadMyPredictions, showWicketAlert]
     );
 
     const isLive = matchData?.match?.status === "LIVE";
@@ -460,6 +610,28 @@ export function MatchCentrePage() {
 
     function handleAskEntry(entry) {
         setAskHistory((prev) => [...prev, entry]);
+    }
+
+    async function toggleWicketAlerts() {
+        const next = !alertsEnabled;
+        setAlertsEnabled(next);
+        try {
+            localStorage.setItem("krikbuzz:wicketAlerts", next ? "1" : "0");
+        } catch {
+            // ignore
+        }
+
+        if (
+            next &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "default"
+        ) {
+            try {
+                await Notification.requestPermission();
+            } catch {
+                // In-app toast fallback works even if browser notifications are declined
+            }
+        }
     }
 
     if (loading) {
@@ -517,6 +689,20 @@ export function MatchCentrePage() {
                 </Link>
 
                 <div className="flex items-center gap-2">
+                    {isLive && (
+                        <button
+                            type="button"
+                            onClick={toggleWicketAlerts}
+                            aria-pressed={alertsEnabled}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                                alertsEnabled
+                                    ? "border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25"
+                                    : "border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:text-white"
+                            }`}
+                        >
+                            {alertsEnabled ? "Wicket Alerts ON" : "Wicket Alerts"}
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={loadMatch}
@@ -536,6 +722,49 @@ export function MatchCentrePage() {
                     )}
                 </div>
             </div>
+
+            {isOfflineSnapshot && (
+                <div
+                    role="status"
+                    className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+                >
+                    <strong>Offline snapshot:</strong> showing last synced scorecard
+                    {snapshotSavedAt
+                        ? ` from ${new Date(snapshotSavedAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                          })}`
+                        : ""}
+                    . Live updates resume automatically once you're back online.
+                </div>
+            )}
+
+            {wicketToast && (
+                <div
+                    role="alert"
+                    aria-live="assertive"
+                    className="fixed bottom-4 right-4 z-50 max-w-xs rounded-2xl border border-red-500/50 bg-zinc-950/95 p-4 shadow-2xl"
+                >
+                    <div className="flex items-start justify-between gap-3">
+                        <div>
+                            <p className="text-xs font-extrabold uppercase tracking-wide text-red-400">
+                                {wicketToast.title}
+                            </p>
+                            <p className="mt-1 text-xs text-zinc-200">
+                                {wicketToast.body}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setWicketToast(null)}
+                            aria-label="Dismiss wicket alert"
+                            className="text-xs text-zinc-500 hover:text-white"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {error && (
                 <div
@@ -557,6 +786,8 @@ export function MatchCentrePage() {
                     ) : undefined
                 }
             />
+
+            <InningsSummaryCard summaries={matchData.innings || []} />
 
             {/* Main content tabs */}
             <div

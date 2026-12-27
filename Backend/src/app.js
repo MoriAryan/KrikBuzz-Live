@@ -2,8 +2,15 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middlewares/error.middleware.js";
+import { securityHeaders } from "./middlewares/security.middleware.js";
+import { globalApiLimit } from "./middlewares/rateLimit.middleware.js";
 
 const app = express();
+
+// Trust first reverse proxy (Render) so req.ip reflects the real client IP for rate limiting
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(securityHeaders);
 
 const rawCorsOrigin = (process.env.CORS_ORIGIN || "*").trim();
 const allowedOrigins =
@@ -44,6 +51,7 @@ import chatRouter from "./routes/chat.routes.js";
 import askRouter from "./routes/ask.routes.js";
 
 // routes declaration (mounted at /api — NOT /api/v1 per competition contract)
+app.use("/api", globalApiLimit);
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/matches", matchRouter);

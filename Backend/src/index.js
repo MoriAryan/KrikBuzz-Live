@@ -16,8 +16,12 @@ import {
 } from "./ws/hub.js";
 import { formatInningsSummary } from "./utils/ballFormatter.js";
 import { settleOverPredictions } from "./services/prediction.service.js";
-import { generateBallCommentary } from "./services/ai.service.js";
+import {
+    generateBallCommentary,
+    generateInningsSummary,
+} from "./services/ai.service.js";
 import { Delivery } from "./models/delivery.model.js";
+import { Innings } from "./models/innings.model.js";
 
 const port = process.env.PORT || 5000;
 
@@ -29,9 +33,13 @@ connectDB()
 
         // Wire simulator events straight into WebSocket broadcast (non-blocking)
         registerSimulatorHooks({
-            onBall: ({ matchId, ball, delivery, innings }) => {
+            onBall: ({ matchId, match, ball, delivery, innings }) => {
                 // 1. Broadcast immediately (< 1s SLA) — NEVER wait for AI commentary
-                broadcastBall(matchId, ball, formatInningsSummary(innings));
+                broadcastBall(
+                    matchId,
+                    ball,
+                    formatInningsSummary(innings, match?.oversPerInnings || 20)
+                );
 
                 // 2. Fire-and-forget async commentary enrichment
                 void (async () => {
@@ -82,12 +90,44 @@ connectDB()
                     leaderboard: settled.leaderboard,
                 });
             },
-            onCycleReset: ({ matchId, cycle, innings }) => {
+            onInningsEnd: ({ match, innings }) => {
+                // Fire-and-forget G2 AI innings summary (3 highlights)
+                void (async () => {
+                    try {
+                        const summary = await generateInningsSummary(
+                            match,
+                            innings
+                        );
+                        await Innings.findByIdAndUpdate(innings._id, {
+                            $set: { summary },
+                        });
+                        broadcast(match._id, {
+                            type: "innings_summary",
+                            matchId: match._id,
+                            cycle: innings.cycle,
+                            inningsNumber: innings.inningsNumber,
+                            battingTeam: innings.battingTeam,
+                            runs: innings.runs,
+                            wickets: innings.wickets,
+                            summary,
+                        });
+                    } catch (err) {
+                        console.warn(
+                            `Innings summary skipped for I${innings.inningsNumber}:`,
+                            err.message
+                        );
+                    }
+                })();
+            },
+            onCycleReset: ({ matchId, match, cycle, innings }) => {
                 broadcast(matchId, {
                     type: "match_cycle",
                     matchId,
                     cycle,
-                    innings: formatInningsSummary(innings),
+                    innings: formatInningsSummary(
+                        innings,
+                        match?.oversPerInnings || 20
+                    ),
                 });
             },
         });

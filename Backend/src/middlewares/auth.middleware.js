@@ -23,7 +23,9 @@ const verifyJWT = asyncHandler(async (req, _res, next) => {
     }
 
     try {
-        const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+        const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, {
+            algorithms: ["HS256"],
+        });
         const user = await User.findById(decodedToken?._id).select("-password");
 
         if (!user) {
@@ -43,7 +45,9 @@ const optionalJWT = asyncHandler(async (req, _res, next) => {
     if (!token) return next();
 
     try {
-        const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+        const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, {
+            algorithms: ["HS256"],
+        });
         const user = await User.findById(decodedToken?._id).select("-password");
         if (user) {
             req.user = user;

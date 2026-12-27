@@ -9,7 +9,8 @@
     "seed": "node src/scripts/seed.js",
     "test": "node --test src/tests/core.test.js",
     "test:contract": "node src/scripts/test-contract.js",
-    "test:ws": "node src/scripts/test-ws-load.js"
+    "test:ws": "node src/scripts/test-ws-load.js",
+    "test:security": "node src/scripts/test-security-and-load.js"
   },
   "keywords": [],
   "author": "",

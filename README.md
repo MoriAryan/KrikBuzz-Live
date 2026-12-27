@@ -72,7 +72,10 @@ KrikBuzz/
 | **M6** AI commentary & Ask the Match | Done | Non-blocking async cached commentary + DB-grounded Ask AI with refusals & fallbacks |
 | **M7** Product quality & tests | Done | Mobile-first dark cricket UI, skeletons/empty/error states, ErrorBoundary, a11y labels, unit + contract + 50-client WS tests |
 | **G1** Redis pub/sub multi-instance | Design documented | See `ARCHITECTURE.md` §4 (100k fans) |
-| **G2 / Bonus** Summary, PWA, Push, Voice | Planned (optional) | Prioritized core 100 points first |
+| **G2** AI innings summary (3 highlights) | Done | Grounded summary saved to `Innings.summary` + pushed live via WS `"innings_summary"` |
+| **Bonus** Wicket push notifications | Done | Opt-in toggle using Browser `Notification` API + in-app toast on live wickets |
+| **Bonus** PWA offline scorecard | Done | `manifest.webmanifest`, `sw.js` (app shell only — never caches `/api` or `/ws`), `localStorage` offline snapshot |
+| **Bonus** Voice "Ask the Match" | Done | Web Speech API mic toggle in `AskMatchPanel` (auto-hides if unsupported) |
 
 ---
 
@@ -130,9 +133,11 @@ cd Backend && npm test
 npm run test:contract
 # BASE_URL=https://your-api.onrender.com npm run test:contract
 
-# 50-client WebSocket fan-out (< 1s) & ordered reconnect replay test
-npm run test:ws
-# BASE_URL=https://your-api.onrender.com npm run test:ws
+# 100-client (2x requirement) WebSocket fan-out (< 1s) & reconnect replay test
+WS_CLIENTS=100 npm run test:ws
+
+# Security headers, attack probes & 50-concurrent REST benchmark
+npm run test:security
 
 # Frontend lint & production build
 cd ../Frontend && npm run lint && npm run build

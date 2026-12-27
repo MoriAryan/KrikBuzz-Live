@@ -11,6 +11,7 @@ import {
 } from "../services/scoring.service.js";
 import {
     answerFromFactsFallback,
+    buildInningsSummaryFallback,
     checkModerationFallback,
 } from "../services/ai.service.js";
 import { createSlidingWindowLimiter } from "../middlewares/rateLimit.middleware.js";
@@ -154,6 +155,9 @@ test("Ask the Match fallback stays grounded and refuses off-topic questions", ()
     assert.match(top, /V\. Kohli/);
     assert.match(top, /42/);
 
+    const greeting = answerFromFactsFallback("Hey what's up", facts);
+    assert.match(greeting, /KrikBuzz Ask AI/i);
+
     const refusal = answerFromFactsFallback(
         "Who won the 2011 World Cup?",
         facts
@@ -188,5 +192,43 @@ test("sliding window rate limiter allows 5 and blocks 6th with 429", () => {
             assert.equal(lastErr.statusCode, 429);
             assert.ok(headers["Retry-After"], "Retry-After header expected");
         }
+    }
+});
+
+test("G2 innings summary fallback returns exactly 3 grounded highlights", () => {
+    const summary = buildInningsSummaryFallback({
+        battingTeam: "India",
+        bowlingTeam: "Australia",
+        runs: 182,
+        wickets: 5,
+        overs: "20.0",
+        runRate: 9.1,
+        topScorer: { name: "V. Kohli", runs: 68, balls: 42, fours: 6, sixes: 3 },
+        topWicketTaker: { name: "M. Starc", wickets: 3, runsConceded: 29, overs: "4.0" },
+        fours: 16,
+        sixes: 7,
+        target: null,
+    });
+
+    assert.match(summary.text, /182\/5/);
+    assert.equal(summary.highlights.length, 3);
+    assert.match(summary.highlights[0], /V\. Kohli/);
+    assert.match(summary.highlights[1], /M\. Starc/);
+    assert.match(summary.highlights[2], /16 fours/);
+});
+
+test("rate limiter skip function bypasses health checks", () => {
+    const limiter = createSlidingWindowLimiter({
+        maxRequests: 1,
+        windowMs: 10_000,
+        skip: (req) => req.path === "/health",
+    });
+
+    for (let i = 0; i < 5; i++) {
+        let err = null;
+        limiter({ path: "/health", ip: "127.0.0.1" }, { setHeader() {} }, (e) => {
+            err = e || null;
+        });
+        assert.equal(err, null);
     }
 });
