@@ -2,46 +2,122 @@ import {
     formatTossText,
     getBallBadgeClass,
     getBallTooltip,
-    getTeamPalette,
+    getMatchupColors,
+    getTeamPaletteByName,
 } from "../lib/cricket.js";
-import { StadiumPitchIllustration } from "./CricketArt.jsx";
+import { TeamFlag } from "./TeamFlag.jsx";
 
-function WicketStumpsGraphic() {
-    return (
-        <svg
-            width="30"
-            height="30"
-            viewBox="0 0 36 36"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-        >
-            <line x1="11" y1="12" x2="11" y2="31" stroke="var(--kb-cherry)" strokeWidth="2.8" strokeLinecap="round" />
-            <line x1="18" y1="12" x2="18" y2="31" stroke="var(--kb-cherry)" strokeWidth="2.8" strokeLinecap="round" />
-            <line x1="25" y1="12" x2="25" y2="31" stroke="var(--kb-cherry)" strokeWidth="2.8" strokeLinecap="round" />
-            <rect x="9.5" y="8" width="8" height="2.6" rx="1.2" fill="var(--kb-amber)" className="kb-bail-tilt" />
-            <rect x="18.5" y="8" width="8" height="2.6" rx="1.2" fill="var(--kb-amber)" />
-        </svg>
-    );
+function BoundaryGraphic({ type }) {
+    if (type === "FOUR") {
+        return (
+            <div
+                className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 shadow-sm"
+                style={{
+                    backgroundColor: "var(--kb-four-bg)",
+                    color: "var(--kb-four-ink)",
+                }}
+            >
+                <svg width="20" height="14" viewBox="0 0 24 16" fill="none" aria-hidden="true">
+                    {/* Boundary rope + speeding ball skim */}
+                    <line x1="2" y1="12.5" x2="21" y2="12.5" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="3 2.5" />
+                    <line x1="21" y1="3" x2="21" y2="13.5" stroke="currentColor" strokeOpacity="0.85" strokeWidth="1.8" strokeLinecap="round" />
+                    <circle cx="5" cy="8.5" r="3" fill="currentColor" className="kb-four-ball" />
+                </svg>
+                <span className="font-display text-xs font-extrabold uppercase leading-none tracking-wide">
+                    4 · Four
+                </span>
+            </div>
+        );
+    }
+
+    if (type === "SIX") {
+        return (
+            <div
+                className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 shadow-sm"
+                style={{
+                    backgroundColor: "var(--kb-six-bg)",
+                    color: "var(--kb-six-ink)",
+                }}
+            >
+                <svg width="22" height="14" viewBox="0 0 26 16" fill="none" aria-hidden="true">
+                    {/* High lofted arc sailing cleanly over the boundary */}
+                    <path d="M2 13 Q 11 -1, 22 9" stroke="currentColor" strokeOpacity="0.7" strokeWidth="1.5" strokeDasharray="2.5 2" strokeLinecap="round" />
+                    <line x1="18.5" y1="9.5" x2="18.5" y2="14" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.6" strokeLinecap="round" />
+                    <circle cx="5" cy="10" r="2.8" fill="currentColor" className="kb-six-ball" />
+                </svg>
+                <span className="font-display text-xs font-extrabold uppercase leading-none tracking-wide">
+                    6 · Six
+                </span>
+            </div>
+        );
+    }
+
+    if (type === "WICKET") {
+        return (
+            <div className="inline-flex h-6 items-center gap-1.5 rounded-full bg-kb-cherry-solid px-2.5 text-white shadow-sm">
+                <svg width="16" height="14" viewBox="0 0 24 20" fill="none" aria-hidden="true">
+                    <line x1="6" y1="6.5" x2="6" y2="18" stroke="#F5EFE3" strokeWidth="2.1" strokeLinecap="round" />
+                    <line x1="12" y1="6.5" x2="12" y2="18" stroke="#F5EFE3" strokeWidth="2.1" strokeLinecap="round" />
+                    <line x1="18" y1="6.5" x2="18" y2="18" stroke="#F5EFE3" strokeWidth="2.1" strokeLinecap="round" />
+                    <rect x="5" y="3.5" width="6" height="2" rx="1" fill="#F5C056" className="kb-bail-tilt" />
+                    <rect x="13" y="3.5" width="6" height="2" rx="1" fill="#F5C056" />
+                </svg>
+                <span className="font-display text-xs font-extrabold uppercase leading-none tracking-wide">
+                    W · Out
+                </span>
+            </div>
+        );
+    }
+
+    return null;
 }
 
-function SixArcGraphic() {
+/**
+ * Classy, respectful in-box victory flag celebration overlay (~3.4s).
+ * Used on both the Homepage Live Card and the Match Centre Scoreboard.
+ */
+export function VictoryOverlay({ victory, teams }) {
+    if (!victory) return null;
+
+    const winnerName = victory.winner || "";
+    const winnerShort =
+        teams?.teamA?.name === winnerName
+            ? teams.teamA.shortName
+            : teams?.teamB?.name === winnerName
+              ? teams.teamB.shortName
+              : "";
+    const winnerPalette = getTeamPaletteByName(winnerName, teams);
+
     return (
-        <svg
-            viewBox="0 0 220 44"
-            fill="none"
-            aria-hidden="true"
-            className="pointer-events-none absolute right-5 top-3 h-11 w-44 opacity-95 sm:w-56"
+        <div
+            role="status"
+            aria-live="polite"
+            className="kb-victory-overlay pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center rounded-2xl px-6 text-center backdrop-blur-[3px]"
+            style={{
+                background: `linear-gradient(135deg, ${winnerPalette.soft} 0%, var(--kb-surface) 48%, ${winnerPalette.soft} 100%)`,
+                border: `2px solid ${winnerPalette.primary}`,
+            }}
         >
-            <path
-                d="M8 39 C64 4, 148 4, 212 36"
-                stroke="var(--kb-turf)"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                className="kb-arc-draw"
-            />
-            <circle cx="212" cy="36" r="3.5" fill="var(--kb-turf)" />
-        </svg>
+            <div className="kb-victory-flag flex flex-col items-center gap-2.5">
+                {winnerShort && (
+                    <div
+                        className="rounded-md p-1 shadow-lg"
+                        style={{ border: `2px solid ${winnerPalette.primary}` }}
+                    >
+                        <TeamFlag shortName={winnerShort} size={46} />
+                    </div>
+                )}
+                <p
+                    className="font-mono text-[10px] font-bold uppercase tracking-[0.26em]"
+                    style={{ color: winnerPalette.primary }}
+                >
+                    Match Result
+                </p>
+                <p className="font-display text-3xl font-extrabold leading-tight text-kb-ink sm:text-4xl">
+                    {victory.resultDescription || `${winnerName || "Match"} won`}
+                </p>
+            </div>
+        </div>
     );
 }
 
@@ -53,6 +129,7 @@ export function ScoreboardCard({
     currentOver,
     connectionBadge,
     celebration = null,
+    victory = null,
 }) {
     const isLive = match.status === "LIVE";
     const isCompleted = match.status === "COMPLETED";
@@ -102,21 +179,42 @@ export function ScoreboardCard({
             ? Math.round(currentInnings.runRate * (match.oversPerInnings || 20))
             : null;
 
-    const teamA = getTeamPalette(match.teams.teamA.shortName);
-    const teamB = getTeamPalette(match.teams.teamB.shortName);
+    const { teamA, teamB } = getMatchupColors(
+        match.teams.teamA.shortName,
+        match.teams.teamB.shortName
+    );
+    const winnerPalette = match.winner
+        ? getTeamPaletteByName(match.winner, match.teams)
+        : null;
+    const winnerShort =
+        match.winner === match.teams.teamA.name
+            ? match.teams.teamA.shortName
+            : match.winner === match.teams.teamB.name
+              ? match.teams.teamB.shortName
+              : "";
     const tossText = formatTossText(match, firstInnings);
     const celebrationType = celebration?.type || null;
+
+    // Chase progress bar (0–100%)
+    const chaseProgress =
+        currentInnings?.target > 0
+            ? Math.min(
+                  100,
+                  Math.max(
+                      4,
+                      Math.round((currentInnings.runs / currentInnings.target) * 100)
+                  )
+              )
+            : null;
 
     return (
         <section
             aria-label="Live scoreboard"
             className={`kb-card relative overflow-hidden rounded-2xl transition-shadow ${
-                celebrationType === "WICKET"
-                    ? "kb-wicket-pulse border-kb-cherry/70"
-                    : ""
+                celebrationType === "WICKET" ? "kb-wicket-pulse border-kb-cherry/70" : ""
             }`}
         >
-            {/* Team-colored top duel band */}
+            {/* Team-colored top duel band (never collided by FOUR/SIX lines!) */}
             <div
                 aria-hidden="true"
                 className="h-1.5 w-full"
@@ -125,45 +223,15 @@ export function ScoreboardCard({
                 }}
             />
 
-            {/* Subtle directional boundary rail sweep on 4 / 6 / W */}
-            {celebrationType === "FOUR" && (
-                <span
-                    key={celebration.seq}
-                    aria-hidden="true"
-                    className="kb-rail-sweep pointer-events-none absolute inset-x-0 top-1.5 h-1 bg-kb-amber"
-                />
-            )}
-            {celebrationType === "SIX" && (
-                <>
-                    <span
-                        key={`${celebration.seq}-rail`}
-                        aria-hidden="true"
-                        className="kb-rail-sweep pointer-events-none absolute inset-x-0 top-1.5 h-1 bg-kb-turf"
-                    />
-                    <SixArcGraphic key={`${celebration.seq}-arc`} />
-                </>
-            )}
-            {celebrationType === "WICKET" && (
-                <span
-                    key={celebration.seq}
-                    aria-hidden="true"
-                    className="kb-rail-sweep pointer-events-none absolute inset-x-0 top-1.5 h-1 bg-kb-cherry"
-                />
-            )}
-
-            {/* Ambient pitch graphic tucked cleanly in top-right on larger screens */}
-            <StadiumPitchIllustration
-                teamAColor={teamA.primary}
-                teamBColor={teamB.primary}
-                className="pointer-events-none absolute -right-10 top-6 hidden w-72 opacity-30 md:block"
-            />
+            {/* Respectful in-box victory flag spotlight */}
+            <VictoryOverlay victory={victory} teams={match.teams} />
 
             <div className="relative p-4 sm:p-6">
-                {/* 1. Match context */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* 1. Fixed-height match context row — FOUR/SIX/WICKET renders here beside LIVE badge with zero layout shift */}
+                <div className="flex min-h-[28px] flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                         <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
+                            className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
                                 isLive
                                     ? "border-kb-cherry/45 bg-kb-cherry-soft text-kb-cherry"
                                     : isCompleted
@@ -181,19 +249,13 @@ export function ScoreboardCard({
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex h-6 items-center gap-2">
                         {celebrationType && (
                             <span
-                                key={`${celebration.seq}-stamp`}
-                                className={`kb-banner-in inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 font-display text-sm font-extrabold uppercase tracking-wider ${
-                                    celebrationType === "WICKET"
-                                        ? "bg-kb-cherry-solid text-white"
-                                        : celebrationType === "SIX"
-                                          ? "bg-kb-turf text-kb-turf-ink"
-                                          : "bg-kb-amber-soft border border-kb-amber text-kb-amber"
-                                }`}
+                                key={celebration.seq}
+                                className="kb-banner-in inline-flex items-center"
                             >
-                                {celebrationType}
+                                <BoundaryGraphic type={celebrationType} />
                             </span>
                         )}
                         {connectionBadge || (
@@ -204,28 +266,20 @@ export function ScoreboardCard({
                     </div>
                 </div>
 
-                {/* 2. Teams & Score */}
+                {/* 2. Teams (with crisp SVG flags) & Score — height stays rock-steady */}
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span
-                                className="inline-flex h-6 items-center rounded-full px-2 font-display text-[11px] font-extrabold tracking-wide text-white"
-                                style={{ backgroundColor: teamA.primary }}
-                            >
-                                {match.teams.teamA.shortName}
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="inline-flex items-center gap-1.5 font-display text-2xl font-extrabold leading-tight tracking-tight text-kb-ink sm:text-3xl">
+                                <TeamFlag shortName={match.teams.teamA.shortName} size={20} />
+                                {match.teams.teamA.name}
                             </span>
-                            <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-kb-ink sm:text-3xl">
-                                {match.teams.teamA.name}{" "}
-                                <span className="font-sans text-xs font-normal uppercase tracking-widest text-kb-muted">
-                                    vs
-                                </span>{" "}
+                            <span className="font-mono text-[11px] uppercase tracking-widest text-kb-muted">
+                                vs
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 font-display text-2xl font-extrabold leading-tight tracking-tight text-kb-ink sm:text-3xl">
+                                <TeamFlag shortName={match.teams.teamB.shortName} size={20} />
                                 {match.teams.teamB.name}
-                            </h1>
-                            <span
-                                className="inline-flex h-6 items-center rounded-full px-2 font-display text-[11px] font-extrabold tracking-wide text-white"
-                                style={{ backgroundColor: teamB.primary }}
-                            >
-                                {match.teams.teamB.shortName}
                             </span>
                         </div>
 
@@ -242,112 +296,148 @@ export function ScoreboardCard({
                     </div>
 
                     {currentInnings && (
-                        <div className="flex items-center gap-3">
-                            {celebrationType === "WICKET" && (
-                                <WicketStumpsGraphic />
-                            )}
-                            <div className="flex items-baseline gap-2">
-                                <span
-                                    key={scoreKey}
-                                    aria-live="polite"
-                                    className="kb-digit-pop kb-tabular font-display text-5xl font-extrabold leading-none tracking-tight text-kb-ink sm:text-7xl"
-                                >
-                                    {currentInnings.runs}/
-                                    {currentInnings.wickets}
-                                </span>
-                                <span className="kb-tabular font-mono text-xs font-medium text-kb-muted sm:text-sm">
-                                    ({currentInnings.overs}/{match.oversPerInnings})
-                                </span>
-                            </div>
+                        <div className="flex items-baseline gap-2">
+                            <span
+                                key={scoreKey}
+                                aria-live="polite"
+                                className="kb-digit-pop kb-tabular font-display text-5xl font-extrabold leading-none tracking-tight text-kb-ink sm:text-7xl"
+                            >
+                                {currentInnings.runs}/
+                                {currentInnings.wickets}
+                            </span>
+                            <span className="kb-tabular font-mono text-xs font-medium text-kb-muted sm:text-sm">
+                                ({currentInnings.overs}/{match.oversPerInnings})
+                            </span>
                         </div>
                     )}
                 </div>
 
-                {/* 3. Hero Chase / Result / Projected Equation */}
+                {/* 3. Hero Chase / Result / Projected Equation + subtle progress bar */}
                 {currentInnings && (
-                    <div className="kb-ticket-rule mt-4 flex flex-wrap items-center justify-between gap-3 pt-3.5">
-                        <div className="space-y-0.5">
-                            {match.resultDescription ? (
-                                <p className="font-display text-xl font-bold tracking-tight text-kb-turf sm:text-2xl">
-                                    {match.resultDescription}
-                                </p>
-                            ) : runsNeeded !== null ? (
-                                <p className="font-display text-xl font-bold tracking-tight text-kb-ink sm:text-2xl">
-                                    <span className="text-kb-turf">
-                                        {battingSide?.shortName}
-                                    </span>{" "}
-                                    need{" "}
-                                    <span className="kb-tabular underline decoration-kb-amber decoration-2 underline-offset-4">
-                                        {runsNeeded}
-                                    </span>{" "}
-                                    {runsNeeded === 1 ? "run" : "runs"} off{" "}
-                                    <span className="kb-tabular">
-                                        {ballsRemaining}
-                                    </span>{" "}
-                                    {ballsRemaining === 1 ? "ball" : "balls"}
-                                </p>
-                            ) : projectedScore ? (
-                                <p className="font-display text-lg font-bold tracking-tight text-kb-ink sm:text-xl">
-                                    Projected total:{" "}
-                                    <span className="kb-tabular text-kb-turf">
-                                        {projectedScore}
-                                    </span>{" "}
-                                    <span className="font-sans text-xs font-normal text-kb-muted">
-                                        at current run rate
-                                    </span>
-                                </p>
-                            ) : (
-                                <p className="font-display text-lg font-semibold text-kb-muted">
-                                    First innings underway
-                                </p>
-                            )}
-
-                            {tossText && (
-                                <p className="text-xs text-kb-muted">
-                                    Toss: {tossText}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="kb-tabular flex flex-wrap items-center gap-3.5 font-mono text-xs text-kb-muted">
-                            <span>
-                                CRR{" "}
-                                <strong className="text-kb-ink">
-                                    {currentInnings.runRate.toFixed(2)}
-                                </strong>
-                            </span>
-                            {currentInnings.target != null && (
-                                <span>
-                                    Target{" "}
-                                    <strong className="text-kb-ink">
-                                        {currentInnings.target}
-                                    </strong>
-                                </span>
-                            )}
-                            {currentInnings.requiredRunRate !== null && (
-                                <span>
-                                    RRR{" "}
-                                    <strong className="text-kb-amber">
-                                        {currentInnings.requiredRunRate.toFixed(
-                                            2
+                    <div className="kb-ticket-rule mt-4 space-y-3 pt-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="space-y-0.5">
+                                {match.resultDescription ? (
+                                    <div
+                                        className="inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1"
+                                        style={{
+                                            borderColor: winnerPalette?.primary || "var(--kb-turf)",
+                                            backgroundColor: winnerPalette?.soft || "var(--kb-turf-soft)",
+                                        }}
+                                    >
+                                        {winnerShort && (
+                                            <TeamFlag shortName={winnerShort} size={14} />
                                         )}
+                                        <span className="font-display text-lg font-extrabold tracking-tight text-kb-ink">
+                                            {match.resultDescription}
+                                        </span>
+                                    </div>
+                                ) : runsNeeded !== null ? (
+                                    <p className="font-display text-xl font-bold tracking-tight text-kb-ink sm:text-2xl">
+                                        <span
+                                            style={{
+                                                color:
+                                                    battingSide?.shortName ===
+                                                    match.teams.teamA.shortName
+                                                        ? teamA.primary
+                                                        : teamB.primary,
+                                            }}
+                                        >
+                                            {battingSide?.shortName}
+                                        </span>{" "}
+                                        need{" "}
+                                        <span className="kb-tabular underline decoration-kb-amber decoration-2 underline-offset-4">
+                                            {runsNeeded}
+                                        </span>{" "}
+                                        {runsNeeded === 1 ? "run" : "runs"} off{" "}
+                                        <span className="kb-tabular">
+                                            {ballsRemaining}
+                                        </span>{" "}
+                                        {ballsRemaining === 1 ? "ball" : "balls"}
+                                    </p>
+                                ) : projectedScore ? (
+                                    <p className="font-display text-lg font-bold tracking-tight text-kb-ink sm:text-xl">
+                                        Projected total:{" "}
+                                        <span className="kb-tabular text-kb-turf">
+                                            {projectedScore}
+                                        </span>{" "}
+                                        <span className="font-sans text-xs font-normal text-kb-muted">
+                                            at current rate
+                                        </span>
+                                    </p>
+                                ) : (
+                                    <p className="font-display text-lg font-semibold text-kb-muted">
+                                        First innings underway
+                                    </p>
+                                )}
+
+                                {tossText && (
+                                    <p className="text-xs text-kb-muted">
+                                        Toss: {tossText}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="kb-tabular flex flex-wrap items-center gap-3.5 font-mono text-xs text-kb-muted">
+                                <span>
+                                    CRR{" "}
+                                    <strong className="text-kb-ink">
+                                        {currentInnings.runRate.toFixed(2)}
                                     </strong>
                                 </span>
-                            )}
-                            {firstInnings &&
-                                currentInnings.inningsNumber === 2 && (
-                                    <span className="text-kb-ink-soft sm:border-l sm:border-kb-border sm:pl-3.5">
-                                        1st Inn: {firstInnings.battingTeam}{" "}
-                                        {firstInnings.runs}/
-                                        {firstInnings.wickets} (
-                                        {firstInnings.overs})
+                                {currentInnings.target != null && (
+                                    <span>
+                                        Target{" "}
+                                        <strong className="text-kb-ink">
+                                            {currentInnings.target}
+                                        </strong>
                                     </span>
                                 )}
+                                {currentInnings.requiredRunRate !== null && (
+                                    <span>
+                                        RRR{" "}
+                                        <strong className="text-kb-amber">
+                                            {currentInnings.requiredRunRate.toFixed(2)}
+                                        </strong>
+                                    </span>
+                                )}
+                                {firstInnings &&
+                                    currentInnings.inningsNumber === 2 && (
+                                        <span className="text-kb-ink-soft sm:border-l sm:border-kb-border sm:pl-3.5">
+                                            1st Inn: {firstInnings.battingTeam}{" "}
+                                            {firstInnings.runs}/
+                                            {firstInnings.wickets} (
+                                            {firstInnings.overs})
+                                        </span>
+                                    )}
+                            </div>
                         </div>
+
+                        {chaseProgress !== null && !isCompleted && (
+                            <div className="space-y-1">
+                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-kb-elevated">
+                                    <div
+                                        className="h-full rounded-full transition-all duration-500"
+                                        style={{
+                                            width: `${chaseProgress}%`,
+                                            backgroundColor:
+                                                battingSide?.shortName ===
+                                                match.teams.teamA.shortName
+                                                    ? teamA.primary
+                                                    : teamB.primary,
+                                        }}
+                                    />
+                                </div>
+                                <div className="flex justify-between font-mono text-[9.5px] text-kb-muted">
+                                    <span>{currentInnings.runs} scored</span>
+                                    <span>Target {currentInnings.target}</span>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
-                {/* 4. Active Crease & This Over — clean open columns instead of nested boxy rectangles */}
+                {/* 4. Active Crease & This Over */}
                 {isLive && currentInnings && (
                     <div className="mt-4 grid gap-4 border-t border-kb-border pt-4 sm:grid-cols-2">
                         <div className="space-y-2 text-xs">
@@ -424,7 +514,6 @@ export function ScoreboardCard({
                                 <p className="text-kb-muted">—</p>
                             )}
 
-                            {/* Readable Over Strip */}
                             {currentOver?.balls?.length > 0 && (
                                 <div className="space-y-1.5 pt-1">
                                     <div className="flex flex-wrap items-center gap-1.5">

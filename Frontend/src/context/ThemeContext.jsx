@@ -6,11 +6,11 @@ const ThemeContext = createContext(null);
 function resolveTheme(choice) {
     if (choice === "light" || choice === "dark") return choice;
     if (typeof window !== "undefined" && window.matchMedia) {
-        return window.matchMedia("(prefers-color-scheme: light)").matches
-            ? "light"
-            : "dark";
+        return window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
     }
-    return "dark";
+    return "light";
 }
 
 function applyTheme(resolved) {
@@ -18,16 +18,16 @@ function applyTheme(resolved) {
     document.documentElement.setAttribute("data-theme", resolved);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-        meta.setAttribute("content", resolved === "light" ? "#F4F1EA" : "#111413");
+        meta.setAttribute("content", resolved === "light" ? "#F5EFE3" : "#101815");
     }
 }
 
 export function ThemeProvider({ children }) {
     const [theme, setThemeState] = useState(() => {
         try {
-            return localStorage.getItem(STORAGE_KEY) || "dark";
+            return localStorage.getItem(STORAGE_KEY) || "light";
         } catch {
-            return "dark";
+            return "light";
         }
     });
 

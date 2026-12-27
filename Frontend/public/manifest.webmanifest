@@ -4,8 +4,8 @@
     "description": "Real-time cricket match centre with live ball-by-ball commentary, predictions, fan chat, and grounded match stats.",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#111413",
-    "theme_color": "#1E5C40",
+    "background_color": "#F5EFE3",
+    "theme_color": "#1A5C3F",
     "icons": [
         {
             "src": "/icon-krikbuzz.svg",

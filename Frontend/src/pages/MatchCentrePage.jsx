@@ -15,6 +15,7 @@ import { ChatPanel } from "../components/ChatPanel.jsx";
 import { AskMatchPanel } from "../components/AskMatchPanel.jsx";
 import { InningsSummaryCard } from "../components/InningsSummaryCard.jsx";
 import { StumpsIcon } from "../components/CricketArt.jsx";
+import { BrandMark } from "../components/BrandLogo.jsx";
 
 function updatePlayerStatsWithBall(prevStats, ball) {
     const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
@@ -193,17 +194,16 @@ const DESK_VIEWS = [
 ];
 
 const RAIL_VIEWS = [
-    { id: "chat", label: "Chat" },
-    { id: "ask", label: "Ask Match" },
-    { id: "picks", label: "Picks & Board" },
+    { id: "chat", label: "Fan Chat" },
+    { id: "predictions", label: "Predictions" },
 ];
 
 const MOBILE_DOCK = [
     { id: "feed", label: "Feed" },
     { id: "scorecard", label: "Score" },
     { id: "chat", label: "Chat" },
-    { id: "ask", label: "Ask" },
-    { id: "picks", label: "Picks" },
+    { id: "ask", label: "Scorer" },
+    { id: "predictions", label: "Predict" },
 ];
 
 function DockIcon({ id }) {
@@ -260,7 +260,9 @@ export function MatchCentrePage() {
     const [snapshotSavedAt, setSnapshotSavedAt] = useState(null);
     const [wicketToast, setWicketToast] = useState(null);
     const [celebration, setCelebration] = useState(null);
+    const [victory, setVictory] = useState(null);
     const [matchSwitch, setMatchSwitch] = useState(null);
+    const [askDrawerOpen, setAskDrawerOpen] = useState(false);
     const [alertsEnabled, setAlertsEnabled] = useState(() => {
         try {
             return localStorage.getItem("krikbuzz:wicketAlerts") === "1";
@@ -275,6 +277,7 @@ export function MatchCentrePage() {
     const alertsRef = useRef(alertsEnabled);
     const toastTimerRef = useRef(null);
     const celebrationTimerRef = useRef(null);
+    const victoryTimerRef = useRef(null);
     const switchTimerRef = useRef(null);
 
     useEffect(() => {
@@ -282,9 +285,19 @@ export function MatchCentrePage() {
     }, [alertsEnabled]);
 
     useEffect(() => {
+        if (!askDrawerOpen) return;
+        const onKey = (e) => {
+            if (e.key === "Escape") setAskDrawerOpen(false);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [askDrawerOpen]);
+
+    useEffect(() => {
         return () => {
             if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
             if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
+            if (victoryTimerRef.current) window.clearTimeout(victoryTimerRef.current);
             if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current);
         };
     }, []);
@@ -651,6 +664,19 @@ export function MatchCentrePage() {
             }
 
             if (event.type === "match_cycle") {
+                if (event.previousMatch) {
+                    setVictory({
+                        winner: event.previousMatch.winner,
+                        resultDescription: event.previousMatch.resultDescription,
+                    });
+                    if (victoryTimerRef.current) {
+                        window.clearTimeout(victoryTimerRef.current);
+                    }
+                    victoryTimerRef.current = window.setTimeout(
+                        () => setVictory(null),
+                        3600
+                    );
+                }
                 setMatchSwitch({
                     previousMatch: event.previousMatch || null,
                     nextTitle: event.title || "Next match",
@@ -900,6 +926,7 @@ export function MatchCentrePage() {
                 playerStats={playerStats}
                 currentOver={currentOver}
                 celebration={celebration}
+                victory={victory}
                 connectionBadge={
                     isLive ? (
                         <ConnectionBadge state={connectionState} />
@@ -945,8 +972,8 @@ export function MatchCentrePage() {
                 <aside className="space-y-3 lg:sticky lg:top-16 lg:col-span-5">
                     <div
                         role="tablist"
-                        aria-label="Crowd and stats desk"
-                        className="grid grid-cols-3 gap-1 rounded-full border border-kb-border bg-kb-surface p-1"
+                        aria-label="Fan Chat and Predictions"
+                        className="grid grid-cols-2 gap-1 rounded-full border border-kb-border bg-kb-surface p-1"
                     >
                         {RAIL_VIEWS.map((tab) => (
                             <button
@@ -955,7 +982,7 @@ export function MatchCentrePage() {
                                 aria-selected={desktopRailView === tab.id}
                                 type="button"
                                 onClick={() => setDesktopRailView(tab.id)}
-                                className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition ${
+                                className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
                                     desktopRailView === tab.id
                                         ? "bg-kb-elevated text-kb-ink"
                                         : "text-kb-muted hover:text-kb-ink"
@@ -966,13 +993,7 @@ export function MatchCentrePage() {
                         ))}
                     </div>
 
-                    {desktopRailView === "ask" ? (
-                        <AskMatchPanel
-                            matchId={id}
-                            history={askHistory}
-                            onAddEntry={handleAskEntry}
-                        />
-                    ) : desktopRailView === "picks" ? (
+                    {desktopRailView === "predictions" ? (
                         <div className="space-y-4">
                             <PredictionsPanel
                                 match={match}
@@ -997,6 +1018,30 @@ export function MatchCentrePage() {
                 </aside>
             </div>
 
+            {/* Quiet desktop-only "Ask the Scorer" stadium-desk drawer (no cheesy AI bot bubble) */}
+            <div className="hidden lg:block">
+                {askDrawerOpen && (
+                    <div className="kb-drawer-in fixed bottom-20 right-6 z-40 w-[370px] shadow-2xl">
+                        <AskMatchPanel
+                            matchId={id}
+                            history={askHistory}
+                            onAddEntry={handleAskEntry}
+                            onClose={() => setAskDrawerOpen(false)}
+                        />
+                    </div>
+                )}
+
+                <button
+                    type="button"
+                    onClick={() => setAskDrawerOpen((open) => !open)}
+                    aria-expanded={askDrawerOpen}
+                    className="fixed bottom-5 right-6 z-40 inline-flex items-center gap-2.5 rounded-full border border-kb-border-strong bg-kb-surface py-2 pl-2 pr-4 text-xs font-bold text-kb-ink shadow-lg transition hover:-translate-y-0.5 hover:border-kb-turf active:scale-95"
+                >
+                    <BrandMark size={24} />
+                    <span>{askDrawerOpen ? "Hide Scorer" : "Ask the Scorer"}</span>
+                </button>
+            </div>
+
             {/* Mobile single-column view driven by sticky bottom thumb-zone dock */}
             <div className="lg:hidden">
                 {mobileView === "scorecard" ? (
@@ -1013,7 +1058,7 @@ export function MatchCentrePage() {
                         history={askHistory}
                         onAddEntry={handleAskEntry}
                     />
-                ) : mobileView === "picks" ? (
+                ) : mobileView === "predictions" ? (
                     <div className="space-y-4">
                         <PredictionsPanel
                             match={match}

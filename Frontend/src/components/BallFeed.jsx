@@ -29,9 +29,9 @@ export function BallFeed({ balls = [] }) {
                 const highlight = ball.isWicket
                     ? "border-kb-cherry/45 bg-kb-cherry-soft/35"
                     : ball.batterRuns === 6
-                      ? "border-kb-turf/45 bg-kb-turf-soft/35"
+                      ? "border-[var(--kb-six-bg)]/45 bg-[var(--kb-six-bg)]/8"
                       : ball.batterRuns === 4
-                        ? "border-kb-amber/45 bg-kb-amber-soft/30"
+                        ? "border-[var(--kb-four-bg)]/40 bg-[var(--kb-four-bg)]/8"
                         : "border-kb-border bg-kb-surface";
 
                 return (

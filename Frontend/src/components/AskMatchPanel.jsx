@@ -48,7 +48,12 @@ function StopSquareIcon() {
     );
 }
 
-export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
+export function AskMatchPanel({
+    matchId,
+    history = [],
+    onAddEntry,
+    onClose = null,
+}) {
     const [question, setQuestion] = useState("");
     const [asking, setAsking] = useState(false);
     const [listening, setListening] = useState(false);
@@ -203,23 +208,33 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
                 <div>
                     <div className="flex items-center gap-2">
                         <h2 className="font-display text-lg font-bold leading-none tracking-tight text-kb-ink">
-                            Ask the Match
+                            Ask the Scorer
                         </h2>
                         <span className="rounded-full border border-kb-turf/40 bg-kb-turf-soft px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-kb-turf">
-                            Grounded
+                            Live Facts
                         </span>
                     </div>
                     <p className="mt-0.5 font-mono text-[9.5px] text-kb-muted">
-                        Saved balls only — never invents scores
+                        Reads saved balls only — zero guesswork
                     </p>
                 </div>
+                {onClose && (
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close Ask the Scorer"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-kb-border text-kb-muted transition hover:border-kb-border-strong hover:text-kb-ink"
+                    >
+                        ×
+                    </button>
+                )}
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
                 {history.length === 0 ? (
                     <div className="space-y-3 pt-1">
                         <p className="text-xs leading-relaxed text-kb-muted">
-                            Tap a quick question below or hit the mic to ask out loud:
+                            Forgot who's got the most wickets? Ask — I only read the scorecard, no wild guesses.
                         </p>
                         <div className="flex flex-wrap gap-2">
                             {SUGGESTED_QUESTIONS.map((q) => (
