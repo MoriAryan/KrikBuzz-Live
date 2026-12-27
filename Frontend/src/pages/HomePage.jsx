@@ -162,8 +162,45 @@ export function HomePage() {
     }, []);
 
     useEffect(() => {
-        fetchMatches();
-    }, [fetchMatches]);
+        let active = true;
+
+        apiFetch("/api/matches")
+            .then((data) => {
+                if (!active) return;
+                const list = data.matches || [];
+                setMatches(list);
+                setIsOfflineCache(false);
+                try {
+                    localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(list));
+                } catch {
+                    // ignore storage quota
+                }
+            })
+            .catch((err) => {
+                if (!active) return;
+                try {
+                    const cached = localStorage.getItem(HOME_CACHE_KEY);
+                    if (cached) {
+                        const list = JSON.parse(cached);
+                        if (Array.isArray(list) && list.length > 0) {
+                            setMatches(list);
+                            setIsOfflineCache(true);
+                            return;
+                        }
+                    }
+                } catch {
+                    // fall through
+                }
+                setError(err.message || "Failed to load matches");
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const liveMatch = matches.find((m) => m.status === "LIVE");
 

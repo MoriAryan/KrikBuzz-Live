@@ -63,15 +63,22 @@ async function main() {
     });
     check("POST /api/auth/login -> 200 { token, user }", login.status === 200 && Boolean(login.data?.token));
 
-    // 4. Matches & balls?since
+    // 4. Matches & balls?since (must be non-empty & strictly ascending)
     const matches = await req("/matches");
     const hasDemo = (matches.data?.matches || []).some((m) => m._id === "demo");
     check("GET /api/matches includes 'demo'", matches.status === 200 && hasDemo);
 
     const balls = await req("/matches/demo/balls?since=0");
     const seqs = (balls.data?.balls || []).map((b) => b.seq);
-    const ascending = seqs.every((s, i) => i === 0 || s > seqs[i - 1]);
-    check("GET /api/matches/demo/balls?since=0 ascending", balls.status === 200 && ascending, `count=${seqs.length}`);
+    const ascending = seqs.length > 0 && seqs.every((s, i) => i === 0 || s > seqs[i - 1]);
+    check(
+        "GET /api/matches/demo/balls?since=0 non-empty & ascending",
+        balls.status === 200 && ascending,
+        `count=${seqs.length}`
+    );
+
+    const badSince = await req("/matches/demo/balls?since=12abc");
+    check("GET /balls rejects malformed cursor '12abc' -> 400", badSince.status === 400);
 
     // 5. Predictions (auth, invalid bucket, valid next over, duplicate 409)
     const predUnauth = await req("/matches/demo/predictions", {
@@ -113,52 +120,77 @@ async function main() {
     const lb = await req("/matches/demo/leaderboard");
     check("GET /api/matches/demo/leaderboard -> 200", lb.status === 200 && Array.isArray(lb.data?.leaderboard));
 
-    // 7. Chat (401, 201, 422, 429)
+    // 7. Chat (401, empty 400 doesn't consume quota, 422 moderation, 5 accepted -> 6th 429)
     const chatUnauth = await req("/matches/demo/chat", {
         method: "POST",
         body: JSON.stringify({ text: "hello" }),
     });
     check("POST /chat unauth -> 401", chatUnauth.status === 401);
 
-    const chatOk = await req("/matches/demo/chat", {
+    const emptyChat = await req("/matches/demo/chat", {
         method: "POST",
         headers: fanHeaders,
-        body: JSON.stringify({ text: "Great match everyone!" }),
+        body: JSON.stringify({ text: "   " }),
     });
-    check("POST /chat clean -> 201", chatOk.status === 201);
+    check("POST /chat empty -> 400", emptyChat.status === 400);
 
     const chatAbuse = await req("/matches/demo/chat", {
         method: "POST",
         headers: fanHeaders,
-        body: JSON.stringify({ text: "shut up you fucking idiot" }),
+        body: JSON.stringify({ text: "shut up you f u c k ing idiot" }),
     });
-    check("POST /chat abusive -> 422", chatAbuse.status === 422);
+    check("POST /chat obfuscated abuse -> 422", chatAbuse.status === 422);
 
-    // Exhaust 5/10s window concurrently so network latency (e.g. India -> US Render) doesn't expire the window
+    // Fire 6 valid messages concurrently in one 10s window (use a fresh user so prior 422 didn't eat a slot)
+    const burstEmail = `contract-burst-${Date.now()}@test.local`;
+    const burstSignup = await req("/auth/signup", {
+        method: "POST",
+        body: JSON.stringify({
+            name: "Burst Tester",
+            email: burstEmail,
+            password: "Password123",
+        }),
+    });
+    const burstHeaders = { Authorization: `Bearer ${burstSignup.data.token}` };
     const burst = await Promise.all(
         [1, 2, 3, 4, 5, 6].map((n) =>
             req("/matches/demo/chat", {
                 method: "POST",
-                headers: fanHeaders,
-                body: JSON.stringify({ text: `Burst ${n}` }),
+                headers: burstHeaders,
+                body: JSON.stringify({ text: `Great shot #${n}!` }),
             })
         )
     );
-    const got429 = burst.some((r) => r.status === 429);
+    const ok201Count = burst.filter((r) => r.status === 201).length;
+    const hit429Count = burst.filter((r) => r.status === 429).length;
     check(
-        "POST /chat burst -> 429",
-        got429,
+        "POST /chat burst -> exactly 5 accepted (201) and 1 limited (429)",
+        ok201Count === 5 && hit429Count === 1,
         `statuses=[${burst.map((r) => r.status).join(",")}]`
     );
 
-    // 8. Ask the Match (grounded + refusal)
+    // 8. Ask the Match (grounded answer + future-prediction refusal)
     const ask = await req("/matches/demo/ask", {
         method: "POST",
         body: JSON.stringify({ question: "Who is the top scorer?" }),
     });
-    check("POST /ask -> 200 { answer }", ask.status === 200 && typeof ask.data?.answer === "string", ask.data?.answer);
+    check(
+        "POST /ask top scorer -> 200 { answer }",
+        ask.status === 200 && typeof ask.data?.answer === "string" && ask.data.answer.length > 5,
+        ask.data?.answer
+    );
 
-    // 9. Admin simulate RBAC
+    const askFuture = await req("/matches/demo/ask", {
+        method: "POST",
+        body: JSON.stringify({ question: "What will the final score be next week?" }),
+    });
+    check(
+        "POST /ask refuses future prediction question",
+        askFuture.status === 200 && /only answer|doesn't contain|cannot|can't/i.test(askFuture.data?.answer || ""),
+        askFuture.data?.answer
+    );
+
+    // 9. Admin simulate RBAC + disabled fixture guard
     const simUnauth = await req("/matches/demo/simulate", { method: "POST" });
     check("POST /simulate unauth -> 401", simUnauth.status === 401);
 
@@ -171,11 +203,27 @@ async function main() {
     });
     check("admin login -> 200 role=admin", adminLogin.status === 200 && adminLogin.data?.user?.role === "admin");
 
+    const disabledMatch = (matches.data?.matches || []).find((m) => m._id !== "demo");
+    if (disabledMatch) {
+        const simDisabled = await req(`/matches/${disabledMatch._id}/simulate`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${adminLogin.data.token}` },
+        });
+        check(
+            `POST /simulate disabled fixture '${disabledMatch._id}' -> 403`,
+            simDisabled.status === 403
+        );
+    }
+
     const simAdmin = await req("/matches/demo/simulate", {
         method: "POST",
         headers: { Authorization: `Bearer ${adminLogin.data.token}` },
     });
-    check("POST /simulate admin -> 200", simAdmin.status === 200 && typeof simAdmin.data?.ball?.seq === "number", `seq=${simAdmin.data?.ball?.seq}`);
+    check(
+        "POST /simulate admin -> 200",
+        simAdmin.status === 200 && typeof simAdmin.data?.ball?.seq === "number",
+        `seq=${simAdmin.data?.ball?.seq}`
+    );
 
     console.log("\nALL CONTRACT TESTS PASSED.");
 }
