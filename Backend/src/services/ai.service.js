@@ -15,13 +15,20 @@ import {
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_TIMEOUT_MS = 4500;
 const QUOTA_COOLDOWN_MS = 60 * 1000;
+const COMMENTARY_THROTTLE_MS = 60 * 1000; // max 1 LLM commentary call/min (preserves quota for Ask & moderation)
 const UNAVAILABLE_COOLDOWN_MS = 15 * 1000;
 const MODEL_ERROR_COOLDOWN_MS = 5 * 60 * 1000;
 const COMMENTARY_CACHE_LIMIT = 150;
 
 let quotaCooldownUntil = 0;
+let commentaryCooldownUntil = 0;
+let lastCommentaryCallAt = 0;
 let lastWarnKey = "";
 const commentaryCache = new Map();
+
+export const aiTelemetry = {
+    commentary: { generated: 0, cached: 0, fallback: 0, skippedNoViewers: 0, throttled: 0 },
+};
 
 function warnOnce(key, message) {
     if (lastWarnKey === key) return;
@@ -217,38 +224,46 @@ export async function moderateMessage(text) {
 
 // ---------- Ball Commentary (Non-Blocking + Cached + Grounded) ----------
 
-function buildGroundedBallLine(ball) {
+function buildBallSuffix(ball) {
     const score = ball.score
         ? `${ball.score.runs}/${ball.score.wickets} (${ball.score.overs})`
         : "";
     const overLabel = `${Math.max(0, (ball.over || 1) - 1)}.${ball.ballInOver || 1}`;
+    return score ? `${overLabel} · Score: ${score}` : overLabel;
+}
+
+function buildGroundedBallLine(ball) {
+    const prefix = `${Math.max(0, (ball.over || 1) - 1)}.${ball.ballInOver || 1}`;
+    const score = ball.score
+        ? ` Score: ${ball.score.runs}/${ball.score.wickets} (${ball.score.overs}).`
+        : "";
 
     if (ball.isWicket) {
         const dismissal = (ball.wicketType || "out").toLowerCase().replace("_", " ");
-        return `${overLabel} WICKET! ${ball.playerOut || ball.batter} is out (${dismissal}) off ${ball.bowler}. Score: ${score}.`;
+        return `${prefix} WICKET! ${ball.playerOut || ball.batter} is out (${dismissal}) off ${ball.bowler}.${score}`;
     }
     if (ball.extraType === "WIDE") {
-        return `${overLabel} Wide from ${ball.bowler} — ${ball.extraRuns || 1} extra added. Score: ${score}.`;
+        return `${prefix} Wide from ${ball.bowler} — ${ball.extraRuns || 1} extra added.${score}`;
     }
     if (ball.extraType === "NO_BALL") {
-        return `${overLabel} No-ball by ${ball.bowler} (${ball.totalRuns} total). Score: ${score}.`;
+        return `${prefix} No-ball by ${ball.bowler} (${ball.totalRuns} total) — Free Hit next!${score}`;
     }
     if (ball.extraType === "LEG_BYE") {
-        return `${overLabel} ${ball.extraRuns || 1} leg bye taken off ${ball.bowler}. Score: ${score}.`;
+        return `${prefix} ${ball.extraRuns || 1} leg bye taken off ${ball.bowler}.${score}`;
     }
     if (ball.extraType === "BYE") {
-        return `${overLabel} ${ball.extraRuns || 1} bye taken off ${ball.bowler}. Score: ${score}.`;
+        return `${prefix} ${ball.extraRuns || 1} bye taken off ${ball.bowler}.${score}`;
     }
     if (ball.batterRuns === 6) {
-        return `${overLabel} SIX! ${ball.batter} hits ${ball.bowler} for six! Score: ${score}.`;
+        return `${prefix} SIX! ${ball.batter} hits ${ball.bowler} for six!${score}`;
     }
     if (ball.batterRuns === 4) {
-        return `${overLabel} FOUR! ${ball.batter} finds the boundary off ${ball.bowler}. Score: ${score}.`;
+        return `${prefix} FOUR! ${ball.batter} finds the boundary off ${ball.bowler}.${score}`;
     }
     if (ball.batterRuns === 0) {
-        return `${overLabel} Dot ball — no run off ${ball.bowler} to ${ball.batter}. Score: ${score}.`;
+        return `${prefix} Dot ball — no run off ${ball.bowler} to ${ball.batter}.${score}`;
     }
-    return `${overLabel} ${ball.batter} takes ${ball.batterRuns} run${ball.batterRuns === 1 ? "" : "s"} off ${ball.bowler}. Score: ${score}.`;
+    return `${prefix} ${ball.batter} takes ${ball.batterRuns} run${ball.batterRuns === 1 ? "" : "s"} off ${ball.bowler}.${score}`;
 }
 
 function setCommentaryCache(key, value) {
@@ -260,30 +275,57 @@ function setCommentaryCache(key, value) {
 }
 
 // Generates a single grounded line AFTER WS broadcast so live updates never stall.
-// Saves free-tier quota by caching repeated matchups/outcomes and only invoking Gemini on notable balls.
-export async function generateBallCommentary(ball) {
+// Fixes stale-score bug: caches SCORE-FREE phrasing only and appends the current ball's real (over, score).
+// Also skips Gemini when nobody is watching and throttles LLM commentary to max 1 call/min.
+export async function generateBallCommentary(ball, { viewerCount = 1 } = {}) {
     const cacheKey = `${ball.bowler}|${ball.batter}|${ball.extraType}|${ball.isWicket}|${ball.wicketType}|${ball.batterRuns}`;
-    const cached = commentaryCache.get(cacheKey);
-    if (cached) {
-        return { commentary: cached, status: "CACHED" };
+    const cachedPhrase = commentaryCache.get(cacheKey);
+    if (cachedPhrase) {
+        aiTelemetry.commentary.cached += 1;
+        return {
+            commentary: `${cachedPhrase} (${buildBallSuffix(ball)})`,
+            status: "CACHED",
+        };
     }
 
     const isNotable =
         Boolean(ball.isWicket) ||
         ball.batterRuns === 4 ||
-        ball.batterRuns === 6 ||
-        (ball.isLegalDelivery && ball.ballInOver === 6);
+        ball.batterRuns === 6;
 
     if (!isNotable || !isGeminiConfigured()) {
+        aiTelemetry.commentary.fallback += 1;
         return {
             commentary: buildGroundedBallLine(ball),
             status: "FALLBACK",
         };
     }
 
-    const factsOnly = JSON.stringify({
-        over: ball.over,
-        ballInOver: ball.ballInOver,
+    // Never burn LLM quota when nobody is watching the match
+    if (viewerCount <= 0) {
+        aiTelemetry.commentary.skippedNoViewers += 1;
+        return {
+            commentary: buildGroundedBallLine(ball),
+            status: "FALLBACK",
+        };
+    }
+
+    const now = Date.now();
+    if (
+        now < commentaryCooldownUntil ||
+        now - lastCommentaryCallAt < COMMENTARY_THROTTLE_MS
+    ) {
+        aiTelemetry.commentary.throttled += 1;
+        return {
+            commentary: buildGroundedBallLine(ball),
+            status: "FALLBACK",
+        };
+    }
+
+    lastCommentaryCallAt = now;
+
+    // Score-free facts ONLY so cached phrasing can NEVER leak an old over/score
+    const outcomeOnly = JSON.stringify({
         batter: ball.batter,
         bowler: ball.bowler,
         batterRuns: ball.batterRuns,
@@ -292,31 +334,42 @@ export async function generateBallCommentary(ball) {
         totalRuns: ball.totalRuns,
         isWicket: ball.isWicket,
         wicketType: ball.wicketType,
-        scoreAfter: ball.score,
     });
 
     const line = await callGemini({
         systemPrompt: [
             "You are a concise cricket commentator.",
-            "Write EXACTLY ONE energetic line (max 22 words) describing ONLY the ball data provided.",
-            "Never invent shot types, speeds, stadium details, weather, or numbers not present in the JSON.",
+            "Write ONE energetic phrase (max 14 words) describing ONLY this delivery outcome.",
+            "Do NOT include ANY over number, ball number, or team score — the app appends those automatically.",
+            "Never invent shot types, speeds, stadium details, or weather.",
         ].join(" "),
-        userPrompt: `Ball data: ${factsOnly}`,
-        maxOutputTokens: 50,
+        userPrompt: `Outcome: ${outcomeOnly}`,
+        maxOutputTokens: 40,
         temperature: 0.4,
         timeoutMs: 4000,
     });
 
     if (!line) {
+        // Dedicated commentary cooldown keeps Ask & moderation unaffected
+        commentaryCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
+        aiTelemetry.commentary.fallback += 1;
         return {
             commentary: buildGroundedBallLine(ball),
             status: "FALLBACK",
         };
     }
 
-    const cleanLine = line.replace(/\s+/g, " ").replace(/^["']|["']$/g, "").trim();
-    setCommentaryCache(cacheKey, cleanLine);
-    return { commentary: cleanLine, status: "GENERATED" };
+    const cleanPhrase = line
+        .replace(/\s+/g, " ")
+        .replace(/^["']|["']$/g, "")
+        .replace(/\.+$/, "")
+        .trim();
+    setCommentaryCache(cacheKey, cleanPhrase);
+    aiTelemetry.commentary.generated += 1;
+    return {
+        commentary: `${cleanPhrase} (${buildBallSuffix(ball)})`,
+        status: "GENERATED",
+    };
 }
 
 // ---------- Ask the Match (DB-Grounded Facts + Anti-Hallucination) ----------
@@ -476,6 +529,28 @@ function buildRefusal(facts) {
     return `I can only answer questions using the stored match data for ${title} (score, overs, run rate, batters, bowlers, extras, last over, and wickets). The available data doesn't contain the answer to that question.`;
 }
 
+function findNamedPlayer(questionLower, list = []) {
+    // Match full name ("v. kohli" / "v kohli") or surname ("kohli", "sharma") with word boundaries
+    const cleanQ = questionLower.replace(/\./g, " ").replace(/\s+/g, " ");
+    for (const player of list) {
+        const nameLower = String(player.name || "")
+            .toLowerCase()
+            .replace(/\./g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+        if (!nameLower) continue;
+
+        if (cleanQ.includes(nameLower)) return player;
+
+        const parts = nameLower.split(" ");
+        const lastName = parts[parts.length - 1];
+        if (lastName.length >= 4 && new RegExp(`\\b${lastName}\\b`, "i").test(cleanQ)) {
+            return player;
+        }
+    }
+    return null;
+}
+
 // Deterministic grounded answers for core match stats (used when Gemini is unconfigured or rate-limited)
 export function answerFromFactsFallback(question, facts) {
     if (!facts) {
@@ -491,12 +566,13 @@ export function answerFromFactsFallback(question, facts) {
             q
         )
     ) {
-        return `Hey! I'm KrikBuzz Ask AI for ${facts.match.title}. I only answer from live match data — try asking "Who is the top scorer?", "Last over summary?", "Current run rate?", or "How many extras?".`;
+        return `Hey! I'm KrikBuzz Ask AI for ${facts.match.title}. I only answer from live match data — try asking "Who is the top scorer?", "Last completed over?", "Current run rate?", or "How many extras?".`;
     }
 
-    // Guardrail: reject obviously off-topic / external / historical questions immediately
+    // 1. Guardrail FIRST: reject off-topic, historical, personal, or FUTURE prediction questions before generic rules
     const offTopicPatterns = [
-        /\b(world cup|2011|2015|2019|2023|2024|ipl|weather|rain|temperature|eat|lunch|dinner|wife|age|height|salary|net worth|birthday|career|biography|president|prime minister|pitch report|stadium capacity)\b/i,
+        /\b(world cup|2011|2015|2019|2023|2024|ipl|weather|rain|temperature|eat|lunch|dinner|wife|age|height|salary|net worth|birthday|career|biography|president|prime minister|pitch report|stadium capacity|attendance|crowd|tickets)\b/i,
+        /\b(next week|tomorrow|will .* win|who will win|predict|prediction|final score .* next|forecast|odds|betting)\b/i,
     ];
     if (offTopicPatterns.some((rx) => rx.test(q))) {
         return buildRefusal(facts);
@@ -507,6 +583,48 @@ export function answerFromFactsFallback(question, facts) {
             return `${facts.match.title} is currently ${facts.match.status}. No innings data has been recorded yet.`;
         }
         return buildRefusal(facts);
+    }
+
+    // 2. First innings explicit query (before current-innings generic "score" rule)
+    if (/(first innings|1st innings|innings 1|first inn)/.test(q)) {
+        if (facts.firstInnings) {
+            const f1 = facts.firstInnings;
+            return `In the first innings, ${f1.battingTeam} scored ${f1.runs}/${f1.wickets} in ${f1.overs} overs.`;
+        }
+        if (inn.inningsNumber === 1) {
+            return `The first innings is currently in progress: ${inn.battingTeam} is ${inn.runs}/${inn.wickets} in ${inn.overs} overs.`;
+        }
+        return buildRefusal(facts);
+    }
+
+    // 3. Last / completed over query (checked before generic "runs" / "score" rules)
+    if (/(last completed over|last over|previous over|recent over|completed over)/.test(q)) {
+        if (!facts.lastOver) {
+            return `No completed overs have been recorded yet in this innings.`;
+        }
+        const lo = facts.lastOver;
+        return `In Over ${lo.overNumber}, ${inn.battingTeam} scored ${lo.runs} run${lo.runs === 1 ? "" : "s"} and lost ${lo.wickets} wicket${lo.wickets === 1 ? "" : "s"} (${lo.balls.join(", ")}).`;
+    }
+
+    // 4. Named player lookup (before generic team score / boundary rules!)
+    const matchedBatter = findNamedPlayer(q, facts.batting || []);
+    const matchedBowler = findNamedPlayer(q, facts.bowling || []);
+    if (matchedBatter && /(run|score|ball|six|6s|four|4s|strike rate|sr|batting|out|dismiss|how is|how did)/.test(q)) {
+        const b = matchedBatter;
+        if (/(six|6s)/.test(q)) {
+            return `${b.name} has hit ${b.sixes} six${b.sixes === 1 ? "" : "es"} (${b.runs} runs off ${b.balls} balls).`;
+        }
+        if (/(four|4s)/.test(q)) {
+            return `${b.name} has hit ${b.fours} four${b.fours === 1 ? "" : "s"} (${b.runs} runs off ${b.balls} balls).`;
+        }
+        const statusText = b.isOut
+            ? `out (${(b.dismissal || "out").toLowerCase().replace("_", " ")})`
+            : "not out";
+        return `${b.name} has scored ${b.runs} run${b.runs === 1 ? "" : "s"} off ${b.balls} ball${b.balls === 1 ? "" : "s"} (${b.fours} four${b.fours === 1 ? "" : "s"}, ${b.sixes} six${b.sixes === 1 ? "" : "es"}, SR ${b.strikeRate}) — ${statusText}.`;
+    }
+    if (matchedBowler && /(wicket|bowl|econom|conced|over|figure|spell)/.test(q)) {
+        const bw = matchedBowler;
+        return `${bw.name} has bowling figures of ${bw.wickets}/${bw.runsConceded} in ${bw.overs} overs (economy ${bw.economy.toFixed(2)}).`;
     }
 
     if (/(top scorer|highest scorer|most runs|leading scorer|best batter|who scored the most)/.test(q)) {

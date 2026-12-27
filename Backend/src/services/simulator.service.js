@@ -12,7 +12,10 @@ import { formatBall } from "../utils/ballFormatter.js";
 
 // Lightweight per-match promise queue so auto-loop and admin /simulate never race each other
 const matchQueues = new Map();
+// Track innings with an active free-hit delivery pending (set after a NO_BALL, cleared on next legal ball)
+const freeHitInnings = new Set();
 let demoTimer = null;
+let demoTickInFlight = false;
 
 // Extension hooks — Phases 3 (WS), 4 (predictions), 6 (AI commentary), 8 (summary) register here
 const hooks = {
@@ -54,7 +57,7 @@ function getTeamBySide(match, battingTeamName) {
 }
 
 // Weighted random delivery outcome designed to feel like real T20 cricket
-function rollDeliveryOutcome() {
+function rollDeliveryOutcome({ isFreeHit = false } = {}) {
     const r = Math.random();
 
     if (r < 0.28) return { batterRuns: 0, extraType: "NONE", extraRuns: 0, isLegal: true, isWicket: false };
@@ -70,6 +73,11 @@ function rollDeliveryOutcome() {
     }
     if (r < 0.965) return { batterRuns: 0, extraType: "LEG_BYE", extraRuns: 1, isLegal: true, isWicket: false };
     if (r < 0.972) return { batterRuns: 0, extraType: "BYE", extraRuns: 1, isLegal: true, isWicket: false };
+
+    // Free Hit rule: only a RUN_OUT can dismiss the batter
+    if (isFreeHit) {
+        return { batterRuns: 0, extraType: "NONE", extraRuns: 0, isLegal: true, isWicket: true, dismissalType: "RUN_OUT" };
+    }
 
     const dismissals = ["CAUGHT", "BOWLED", "LBW", "RUN_OUT", "STUMPED"];
     const dismissalType = dismissals[Math.floor(Math.random() * dismissals.length)];
@@ -128,18 +136,70 @@ async function pruneOldCycles(matchId, currentCycle) {
     }
 }
 
+// Idempotent innings creator: safe across crashes/restarts between Innings insert and Match pointer update
+async function findOrCreateInnings({
+    matchId,
+    cycle,
+    inningsNumber,
+    battingTeam,
+    bowlingTeam,
+    target = null,
+}) {
+    const filter = { match: matchId, cycle, inningsNumber };
+    const existing = await Innings.findOne(filter);
+    if (existing) return existing;
+
+    try {
+        return await Innings.findOneAndUpdate(
+            filter,
+            {
+                $setOnInsert: {
+                    match: matchId,
+                    cycle,
+                    inningsNumber,
+                    battingTeam: battingTeam.name,
+                    bowlingTeam: bowlingTeam.name,
+                    status: INNINGS_STATUS.IN_PROGRESS,
+                    runs: 0,
+                    wickets: 0,
+                    legalBalls: 0,
+                    target,
+                    striker: battingTeam.playingXI[0] || "Batter 1",
+                    nonStriker: battingTeam.playingXI[1] || "Batter 2",
+                    currentBowler: pickNextBowler(bowlingTeam.playingXI, 0, ""),
+                },
+            },
+            { upsert: true, returnDocument: "after" }
+        );
+    } catch (err) {
+        if (err?.code === 11000) {
+            return Innings.findOne(filter);
+        }
+        throw err;
+    }
+}
+
+export async function reconcileMatchCursor(matchId = DEMO_MATCH_ID) {
+    const match = await Match.findById(matchId).select("lastSeq").lean();
+    if (!match) return;
+    const latest = await Delivery.findOne({ match: matchId })
+        .sort({ seq: -1 })
+        .select("seq")
+        .lean();
+    if (latest && latest.seq > (match.lastSeq || 0)) {
+        await Match.findByIdAndUpdate(matchId, {
+            $set: { lastSeq: latest.seq },
+        });
+        console.warn(
+            `Reconciled "${matchId}" lastSeq ${match.lastSeq} -> ${latest.seq}`
+        );
+    }
+}
+
 async function ensureActiveInnings(match) {
     let innings = match.currentInnings
         ? await Innings.findById(match.currentInnings)
         : null;
-
-    if (!innings) {
-        innings = await Innings.findOne({
-            match: match._id,
-            cycle: match.cycle,
-            inningsNumber: match.currentInningsNumber,
-        });
-    }
 
     if (!innings) {
         const battingTeam =
@@ -151,16 +211,12 @@ async function ensureActiveInnings(match) {
                 ? match.teams.teamB
                 : match.teams.teamA;
 
-        innings = await Innings.create({
-            match: match._id,
+        innings = await findOrCreateInnings({
+            matchId: match._id,
             cycle: match.cycle,
             inningsNumber: match.currentInningsNumber,
-            battingTeam: battingTeam.name,
-            bowlingTeam: bowlingTeam.name,
-            status: INNINGS_STATUS.IN_PROGRESS,
-            striker: battingTeam.playingXI[0] || "Batter 1",
-            nonStriker: battingTeam.playingXI[1] || "Batter 2",
-            currentBowler: pickNextBowler(bowlingTeam.playingXI, 0, ""),
+            battingTeam,
+            bowlingTeam,
         });
 
         match.currentInnings = innings._id;
@@ -197,8 +253,15 @@ async function runSingleBall(matchId) {
     const nonStriker = innings.nonStriker || battingXI[1];
     const bowler = innings.currentBowler || pickNextBowler(bowlingXI, 0, "");
 
-    // 2. Roll outcome & compute ball coordinates BEFORE updating innings
-    const outcome = rollDeliveryOutcome();
+    // 2. Roll outcome (respecting Free Hit after a no-ball) & compute coordinates BEFORE updating innings
+    const innKey = String(innings._id);
+    const isFreeHit = freeHitInnings.has(innKey);
+    const outcome = rollDeliveryOutcome({ isFreeHit });
+    if (outcome.extraType === "NO_BALL") {
+        freeHitInnings.add(innKey);
+    } else if (outcome.isLegal) {
+        freeHitInnings.delete(innKey);
+    }
     const totalRuns = outcome.batterRuns + outcome.extraRuns;
     const legalBallsBefore = innings.legalBalls;
     const overNumber = Math.floor(legalBallsBefore / 6) + 1;
@@ -343,16 +406,18 @@ async function runSingleBall(matchId) {
         innings: updatedInnings,
     });
 
-    if (overCompleted) {
+    if (overCompleted || inningsEnded) {
         await emitHook("onOverEnd", {
             matchId: match._id,
             cycle: match.cycle,
             innings: updatedInnings,
             overNumber,
+            inningsEnded,
         });
     }
 
     if (inningsEnded) {
+        freeHitInnings.delete(innKey);
         await emitHook("onInningsEnd", {
             match: updatedMatch,
             innings: updatedInnings,
@@ -375,20 +440,13 @@ async function advanceAfterInningsEnd(match, completedInnings) {
                 : match.teams.teamB;
 
         const target = completedInnings.runs + 1;
-        const innings2 = await Innings.create({
-            match: match._id,
+        const innings2 = await findOrCreateInnings({
+            matchId: match._id,
             cycle: match.cycle,
             inningsNumber: 2,
-            battingTeam: secondBatting.name,
-            bowlingTeam: secondBowling.name,
-            status: INNINGS_STATUS.IN_PROGRESS,
-            runs: 0,
-            wickets: 0,
-            legalBalls: 0,
+            battingTeam: secondBatting,
+            bowlingTeam: secondBowling,
             target,
-            striker: secondBatting.playingXI[0] || "Batter 1",
-            nonStriker: secondBatting.playingXI[1] || "Batter 2",
-            currentBowler: pickNextBowler(secondBowling.playingXI, 0, ""),
         });
 
         await Match.findByIdAndUpdate(match._id, {
@@ -431,20 +489,12 @@ async function advanceAfterInningsEnd(match, completedInnings) {
 
     // Loop to a fresh cycle while NEVER resetting match.lastSeq
     const nextCycle = match.cycle + 1;
-    const newInnings1 = await Innings.create({
-        match: match._id,
+    const newInnings1 = await findOrCreateInnings({
+        matchId: match._id,
         cycle: nextCycle,
         inningsNumber: 1,
-        battingTeam: match.teams.teamA.name,
-        bowlingTeam: match.teams.teamB.name,
-        status: INNINGS_STATUS.IN_PROGRESS,
-        runs: 0,
-        wickets: 0,
-        legalBalls: 0,
-        target: null,
-        striker: match.teams.teamA.playingXI[0] || "Batter 1",
-        nonStriker: match.teams.teamA.playingXI[1] || "Batter 2",
-        currentBowler: pickNextBowler(match.teams.teamB.playingXI, 0, ""),
+        battingTeam: match.teams.teamA,
+        bowlingTeam: match.teams.teamB,
     });
 
     const updatedMatch = await Match.findByIdAndUpdate(
@@ -499,9 +549,15 @@ export async function startDemoLoop() {
     );
 
     demoTimer = setInterval(() => {
-        generateNextBall(DEMO_MATCH_ID).catch((err) => {
-            console.error("Demo simulator tick failed:", err.message);
-        });
+        if (demoTickInFlight) return;
+        demoTickInFlight = true;
+        generateNextBall(DEMO_MATCH_ID)
+            .catch((err) => {
+                console.error("Demo simulator tick failed:", err.message);
+            })
+            .finally(() => {
+                demoTickInFlight = false;
+            });
     }, intervalMs);
 
     console.log(

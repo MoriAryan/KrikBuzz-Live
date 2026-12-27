@@ -42,7 +42,7 @@ const predictionSchema = new Schema(
         },
         status: {
             type: String,
-            enum: ["LOCKED", "SETTLED"],
+            enum: ["LOCKED", "SETTLED", "VOID"],
             default: "LOCKED",
         },
         actualRuns: {
