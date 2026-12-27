@@ -818,7 +818,7 @@ export function MatchCentrePage() {
     const visibleTotalPoints = isAuthenticated ? totalPoints : 0;
 
     return (
-        <main className="mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-5 sm:px-6 lg:pb-10">
+        <main className="mx-auto max-w-6xl space-y-4 px-3.5 pb-24 pt-4 sm:space-y-5 sm:px-6 sm:pt-5 lg:pb-10">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
                     to="/"

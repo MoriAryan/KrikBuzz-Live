@@ -66,7 +66,7 @@ function LiveHeroCard({ match, connectionState, victory = null }) {
             {/* Respectful in-box victory flag spotlight when a cycle finishes */}
             <VictoryOverlay victory={victory} teams={match.teams} />
 
-            <div className="grid gap-5 p-5 sm:p-7 lg:grid-cols-[1fr_250px] lg:items-center">
+            <div className="grid gap-4 p-4 sm:gap-5 sm:p-7 lg:grid-cols-[1fr_250px] lg:items-center">
                 <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2.5">
@@ -546,7 +546,7 @@ export function HomePage() {
     }
 
     return (
-        <main className="mx-auto max-w-6xl space-y-9 px-4 pb-10 pt-5 sm:px-6 sm:pt-7">
+        <main className="mx-auto max-w-6xl space-y-8 px-3.5 pb-12 pt-4 sm:space-y-10 sm:px-6 sm:pt-7">
             {isOfflineCache && (
                 <div
                     role="status"
@@ -641,7 +641,7 @@ export function HomePage() {
                                         className={`space-y-3 overflow-hidden transition-all duration-300 ${
                                             !showAllResults &&
                                             completedMatches.length > 1
-                                                ? "max-h-[250px]"
+                                                ? "max-h-[345px]"
                                                 : ""
                                         }`}
                                     >
@@ -653,11 +653,10 @@ export function HomePage() {
                                     {completedMatches.length > 1 &&
                                         !showAllResults && (
                                             <div
-                                                aria-hidden="false"
-                                                className="absolute inset-x-0 bottom-0 flex h-24 items-end justify-center pb-2"
+                                                className="absolute inset-x-0 bottom-0 flex h-16 items-end justify-center pb-1"
                                                 style={{
                                                     background:
-                                                        "linear-gradient(to bottom, transparent 0%, var(--kb-canvas) 78%)",
+                                                        "linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--kb-canvas) 82%, transparent) 55%, var(--kb-canvas) 96%)",
                                                 }}
                                             >
                                                 <button
@@ -667,7 +666,7 @@ export function HomePage() {
                                                     }
                                                     className="rounded-full border border-kb-border-strong bg-kb-surface px-4 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-kb-ink shadow-sm transition hover:-translate-y-0.5 hover:border-kb-turf hover:text-kb-turf"
                                                 >
-                                                    View all {completedMatches.length} results ↓
+                                                    View more ↓
                                                 </button>
                                             </div>
                                         )}
@@ -695,10 +694,88 @@ export function HomePage() {
                         </section>
                     </div>
 
-                    {/* 3. Human, witty intro + Live Top-3 Leaderboard teaser */}
+                    {/* 3. Live 4-Match Series Rotation Strip */}
+                    <section aria-label="Series rotation schedule" className="space-y-3">
+                        <div className="flex items-baseline justify-between border-b border-kb-border pb-2">
+                            <h2 className="font-display text-xl font-extrabold tracking-tight text-kb-ink">
+                                Series Lineup
+                            </h2>
+                            <span className="font-mono text-[10px] uppercase tracking-widest text-kb-muted">
+                                Continuous T20 loop
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            {[
+                                { a: "IND", b: "AUS", label: "India vs Australia" },
+                                { a: "ENG", b: "NZ", label: "England vs New Zealand" },
+                                { a: "SA", b: "PAK", label: "South Africa vs Pakistan" },
+                                { a: "IND", b: "SA", label: "India vs South Africa" },
+                            ].map((fx, idx) => {
+                                const isCurrent =
+                                    liveMatch?.teams?.teamA?.shortName === fx.a &&
+                                    liveMatch?.teams?.teamB?.shortName === fx.b;
+                                return (
+                                    <div
+                                        key={`${fx.a}-${fx.b}`}
+                                        className={`flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-xs ${
+                                            isCurrent
+                                                ? "border-kb-turf/60 bg-kb-turf-soft"
+                                                : "border-kb-border bg-kb-surface"
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-kb-muted">
+                                                Match {idx + 1}
+                                            </span>
+                                            {isCurrent && (
+                                                <span className="h-1.5 w-1.5 rounded-full bg-kb-cherry animate-pulse" />
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 font-display text-sm font-extrabold text-kb-ink">
+                                            <TeamFlag shortName={fx.a} size={13} />
+                                            <span>{fx.a}</span>
+                                            <span className="font-mono text-[9px] font-normal text-kb-muted">
+                                                v
+                                            </span>
+                                            <TeamFlag shortName={fx.b} size={13} />
+                                            <span>{fx.b}</span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </section>
+
+                    {/* 4. Human, witty intro + Live Top-3 Leaderboard teaser */}
                     <section className="grid gap-5 lg:grid-cols-12">
-                        <div className="kb-panel flex flex-col justify-between gap-4 rounded-2xl p-6 lg:col-span-7">
-                            <div>
+                        <div className="kb-panel relative flex flex-col justify-between gap-4 overflow-hidden rounded-2xl p-5 sm:p-6 lg:col-span-7">
+                            {/* Subtle editorial cricket batsman silhouette watermark (inline path) */}
+                            <svg
+                                viewBox="0 0 120 140"
+                                fill="none"
+                                aria-hidden="true"
+                                className="pointer-events-none absolute -bottom-3 right-3 hidden h-36 w-32 text-kb-ink opacity-[0.06] sm:block"
+                            >
+                                <circle cx="62" cy="24" r="10" fill="currentColor" />
+                                <path
+                                    d="M52 38L74 42L68 82L84 128H72L56 88L40 128H28L46 78L52 38Z"
+                                    fill="currentColor"
+                                />
+                                <path
+                                    d="M74 44L98 62L92 70L68 54Z"
+                                    fill="currentColor"
+                                />
+                                <rect
+                                    x="94"
+                                    y="58"
+                                    width="8"
+                                    height="42"
+                                    rx="2"
+                                    transform="rotate(-24 94 58)"
+                                    fill="currentColor"
+                                />
+                            </svg>
+                            <div className="relative">
                                 <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-kb-cherry">
                                     Why keep this tab open
                                 </p>

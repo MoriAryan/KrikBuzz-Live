@@ -226,7 +226,7 @@ export function ScoreboardCard({
             {/* Respectful in-box victory flag spotlight */}
             <VictoryOverlay victory={victory} teams={match.teams} />
 
-            <div className="relative p-4 sm:p-6">
+            <div className="relative p-3.5 sm:p-6">
                 {/* 1. Fixed-height match context row — FOUR/SIX/WICKET renders here beside LIVE badge with zero layout shift */}
                 <div className="flex min-h-[28px] flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -244,7 +244,7 @@ export function ScoreboardCard({
                             )}
                             {match.status}
                         </span>
-                        <span className="text-xs font-medium text-kb-muted">
+                        <span className="hidden text-xs font-medium text-kb-muted sm:inline">
                             {match.seriesName} · {match.oversPerInnings} ov
                         </span>
                     </div>

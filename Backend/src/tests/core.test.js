@@ -234,7 +234,7 @@ test("Ask the Match fallback answers player, 1st innings, last over & refuses fu
     assert.match(lastOver, /Over 8.*11/);
 
     const greeting = answerFromFactsFallback("Hey what's up", facts);
-    assert.match(greeting, /KrikBuzz Ask AI/i);
+    assert.match(greeting, /KrikBuzz Scorer/i);
 
     const refusal = answerFromFactsFallback(
         "Who won the 2011 World Cup?",
