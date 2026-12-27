@@ -18,7 +18,7 @@ flowchart LR
         AUTH["Dual-Mode Auth (Bearer + httpOnly Cookie)"]
         RL["Sliding-Window Limiter (5 / 10s)"]
         SIM["Ball Simulator (<= 3s Loop + Promise Queue)"]
-        WS["WebSocket Hub (/ws + 300-ball Ring Buffer)"]
+        WS["WebSocket Hub (/ws + 1,500-ball Ring Buffer)"]
         PRED["Prediction Settlement (bulkWrite + Aggregation)"]
         AI["AI Service (Gemini + Cache + Fallbacks)"]
     end
@@ -33,7 +33,7 @@ flowchart LR
     API --> AI
     API --> DB
     SIM -->|1. Atomic lastSeq + Delivery + Innings $inc| DB
-    SIM -->|2. Immediate broadcast (< 1s)| WS
+    SIM -->|"2. Immediate broadcast (< 1s)"| WS
     SIM -.->|3. Fire-and-forget async| AI
     SIM -->|On 6th legal ball| PRED
     PRED -->|Push leaderboard event| WS
