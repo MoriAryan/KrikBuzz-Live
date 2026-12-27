@@ -4,6 +4,9 @@ import { Delivery } from "../models/delivery.model.js";
 import { formatBall } from "../utils/ballFormatter.js";
 
 const RING_BUFFER_SIZE = 300;
+const MAX_WS_CONNECTIONS = 500; // 10x the 50-client requirement; stops socket-flood OOM
+const MAX_WS_PAYLOAD_BYTES = 4096; // 4 KB — prevents oversized frame memory attacks
+const MAX_PENDING_LIVE = 200; // caps queued events for slow replaying sockets
 
 // matchId -> Set<ClientState>
 const rooms = new Map();
@@ -14,6 +17,14 @@ const knownMatches = new Set();
 
 let wss = null;
 let heartbeatTimer = null;
+
+function getTotalClientCount() {
+    let total = 0;
+    for (const room of rooms.values()) {
+        total += room.size;
+    }
+    return total;
+}
 
 function getOrCreateRoom(matchId) {
     if (!rooms.has(matchId)) {
@@ -81,7 +92,9 @@ export function broadcast(matchId, event) {
         // If a socket is still replaying missed balls, buffer live events
         // so they never overtake older replayed balls.
         if (client.isReplaying) {
-            client.pendingLive.push(event);
+            if (client.pendingLive.length < MAX_PENDING_LIVE) {
+                client.pendingLive.push(event);
+            }
             continue;
         }
 
@@ -159,12 +172,27 @@ async function handleConnection(ws, req) {
     const since =
         rawSince === null || rawSince === "" ? 0 : Number.parseInt(rawSince, 10);
 
-    if (!matchId) {
+    if (getTotalClientCount() >= MAX_WS_CONNECTIONS) {
         safeSend(
             ws,
-            JSON.stringify({ type: "error", message: "Query param 'matchId' is required" })
+            JSON.stringify({
+                type: "error",
+                message: "Stadium is at full capacity right now — please retry shortly.",
+            })
         );
-        ws.close(1008, "matchId required");
+        ws.close(1013, "Server at capacity");
+        return;
+    }
+
+    if (!matchId || matchId.length > 64 || !/^[a-zA-Z0-9_-]+$/.test(matchId)) {
+        safeSend(
+            ws,
+            JSON.stringify({
+                type: "error",
+                message: "Query param 'matchId' is required and must be alphanumeric",
+            })
+        );
+        ws.close(1008, "Invalid matchId");
         return;
     }
 
@@ -283,7 +311,11 @@ export async function warmMatchBuffer(matchId) {
 export function initWebSocketHub(server) {
     if (wss) return wss;
 
-    wss = new WebSocketServer({ server, path: "/ws" });
+    wss = new WebSocketServer({
+        server,
+        path: "/ws",
+        maxPayload: MAX_WS_PAYLOAD_BYTES,
+    });
     wss.on("connection", handleConnection);
 
     // Heartbeat every 30s to clean up half-open/dead sockets

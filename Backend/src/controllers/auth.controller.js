@@ -18,23 +18,33 @@ function formatPublicUser(user) {
     };
 }
 
-const signupUser = asyncHandler(async (req, res) => {
-    // 1. read required fields only (contract sends { email, password, name })
-    const name = req.body?.name?.trim();
-    const email = req.body?.email?.trim().toLowerCase();
-    const password = req.body?.password;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    // 2. validate inputs
+const signupUser = asyncHandler(async (req, res) => {
+    // 1. read required fields strictly as strings (blocks NoSQL operator objects like { $ne: "" })
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const email =
+        typeof req.body?.email === "string"
+            ? req.body.email.trim().toLowerCase()
+            : "";
+    const password =
+        typeof req.body?.password === "string" ? req.body.password : "";
+
+    // 2. validate inputs & bounds
     if (!name || !email || !password) {
         throw new ApiError(400, "Name, email, and password are required");
     }
 
-    if (!email.includes("@")) {
+    if (name.length > 80) {
+        throw new ApiError(400, "Name must be 80 characters or fewer");
+    }
+
+    if (email.length > 120 || !EMAIL_REGEX.test(email)) {
         throw new ApiError(400, "Please provide a valid email address");
     }
 
-    if (String(password).length < 6) {
-        throw new ApiError(400, "Password must be at least 6 characters");
+    if (password.length < 6 || password.length > 128) {
+        throw new ApiError(400, "Password must be between 6 and 128 characters");
     }
 
     // 3. check duplicate email
@@ -64,12 +74,20 @@ const signupUser = asyncHandler(async (req, res) => {
 });
 
 const loginUser = asyncHandler(async (req, res) => {
-    // 1. read & validate credentials
-    const email = req.body?.email?.trim().toLowerCase();
-    const password = req.body?.password;
+    // 1. read & validate credentials strictly as strings
+    const email =
+        typeof req.body?.email === "string"
+            ? req.body.email.trim().toLowerCase()
+            : "";
+    const password =
+        typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!email || !password) {
         throw new ApiError(400, "Email and password are required");
+    }
+
+    if (email.length > 120 || password.length > 128) {
+        throw new ApiError(401, "Invalid email or password");
     }
 
     // 2. find user by email

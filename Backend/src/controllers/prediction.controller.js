@@ -20,7 +20,8 @@ const createPrediction = asyncHandler(async (req, res) => {
     // 1. Read & validate input ({ innings, over, bucket })
     const inningsNumber = Number(req.body?.innings);
     const overNumber = Number(req.body?.over);
-    const bucket = req.body?.bucket?.trim();
+    const bucket =
+        typeof req.body?.bucket === "string" ? req.body.bucket.trim() : "";
 
     if (!Number.isInteger(inningsNumber) || inningsNumber < 1) {
         throw new ApiError(400, "'innings' must be a positive integer");
