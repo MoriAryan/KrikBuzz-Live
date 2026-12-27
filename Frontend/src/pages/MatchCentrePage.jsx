@@ -579,8 +579,13 @@ export function MatchCentrePage() {
                         ...prev,
                         match: {
                             ...prev.match,
+                            title: event.title || prev.match.title,
+                            seriesName:
+                                event.seriesName || prev.match.seriesName,
+                            teams: event.teams || prev.match.teams,
                             cycle: event.cycle,
                             currentInningsNumber: 1,
+                            innings: event.innings ? [event.innings] : [],
                         },
                         innings: event.innings ? [event.innings] : [],
                         currentInnings: event.innings,

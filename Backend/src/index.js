@@ -147,6 +147,9 @@ connectDB()
                     type: "match_cycle",
                     matchId,
                     cycle,
+                    title: match?.title,
+                    seriesName: match?.seriesName,
+                    teams: match?.teams,
                     innings: formatInningsSummary(
                         innings,
                         match?.oversPerInnings || 20

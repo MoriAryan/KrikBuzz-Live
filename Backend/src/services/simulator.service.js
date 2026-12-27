@@ -9,6 +9,12 @@ import { Innings } from "../models/innings.model.js";
 import { Delivery } from "../models/delivery.model.js";
 import { formatOvers, calcRunRate } from "./scoring.service.js";
 import { formatBall } from "../utils/ballFormatter.js";
+import {
+    getFixtureForCycle,
+    getNextFixtureForCycle,
+} from "../data/fixtures.js";
+
+const ARCHIVED_MATCHES_TO_KEEP = 4;
 
 // Lightweight per-match promise queue so auto-loop and admin /simulate never race each other
 const matchQueues = new Map();
@@ -428,6 +434,122 @@ async function runSingleBall(matchId) {
     return { ball: formattedBall, innings: updatedInnings };
 }
 
+async function archiveCompletedCycle(match, completedInnings2) {
+    const archiveId = `archive-c${match.cycle}`;
+    const alreadyArchived = await Match.exists({ _id: archiveId });
+    if (alreadyArchived) return;
+
+    const firstInnings = await Innings.findOne({
+        match: match._id,
+        cycle: match.cycle,
+        inningsNumber: 1,
+    }).lean();
+
+    let winner = null;
+    let resultDescription = "Match tied";
+    if (firstInnings) {
+        if (completedInnings2.runs > firstInnings.runs) {
+            winner = completedInnings2.battingTeam;
+            resultDescription = `${winner} won by ${10 - completedInnings2.wickets} wicket${10 - completedInnings2.wickets === 1 ? "" : "s"}`;
+        } else if (firstInnings.runs > completedInnings2.runs) {
+            winner = firstInnings.battingTeam;
+            resultDescription = `${winner} won by ${firstInnings.runs - completedInnings2.runs} run${firstInnings.runs - completedInnings2.runs === 1 ? "" : "s"}`;
+        }
+    }
+
+    await Match.create({
+        _id: archiveId,
+        title: match.title,
+        seriesName: match.seriesName,
+        format: match.format,
+        oversPerInnings: match.oversPerInnings,
+        status: MATCH_STATUS.COMPLETED,
+        teams: match.teams,
+        cycle: match.cycle,
+        lastSeq: match.lastSeq,
+        currentInningsNumber: 2,
+        startedAt: match.startedAt || new Date(),
+        completedAt: new Date(),
+        winner,
+        resultDescription,
+        simulation: { enabled: false, loopForever: false },
+    });
+
+    // Store lightweight completed Innings snapshots (no duplicated balls — keeps Atlas M0 well below 512 MB)
+    const archivedInnings = [];
+    if (firstInnings) {
+        archivedInnings.push({
+            match: archiveId,
+            cycle: match.cycle,
+            inningsNumber: 1,
+            battingTeam: firstInnings.battingTeam,
+            bowlingTeam: firstInnings.bowlingTeam,
+            status: INNINGS_STATUS.COMPLETED,
+            runs: firstInnings.runs,
+            wickets: firstInnings.wickets,
+            legalBalls: firstInnings.legalBalls,
+            target: null,
+            extras: firstInnings.extras,
+            summary: firstInnings.summary,
+        });
+    }
+    archivedInnings.push({
+        match: archiveId,
+        cycle: match.cycle,
+        inningsNumber: 2,
+        battingTeam: completedInnings2.battingTeam,
+        bowlingTeam: completedInnings2.bowlingTeam,
+        status: INNINGS_STATUS.COMPLETED,
+        runs: completedInnings2.runs,
+        wickets: completedInnings2.wickets,
+        legalBalls: completedInnings2.legalBalls,
+        target: completedInnings2.target,
+        extras: completedInnings2.extras,
+        summary: completedInnings2.summary,
+    });
+    await Innings.insertMany(archivedInnings, { ordered: false }).catch(() => {});
+
+    // Retain only the newest ARCHIVED_MATCHES_TO_KEEP archived matches
+    const oldArchives = await Match.find({
+        _id: { $regex: /^archive-c\d+$/ },
+    })
+        .sort({ completedAt: -1 })
+        .skip(ARCHIVED_MATCHES_TO_KEEP)
+        .select("_id")
+        .lean();
+
+    if (oldArchives.length > 0) {
+        const oldIds = oldArchives.map((m) => m._id);
+        await Promise.all([
+            Match.deleteMany({ _id: { $in: oldIds } }),
+            Innings.deleteMany({ match: { $in: oldIds } }),
+        ]);
+    }
+}
+
+async function syncUpcomingFixture(currentCycle) {
+    const nextFixture = getNextFixtureForCycle(currentCycle);
+    await Match.findOneAndUpdate(
+        { _id: "up-next" },
+        {
+            $set: {
+                title: nextFixture.title,
+                seriesName: nextFixture.seriesName,
+                format: "T20",
+                oversPerInnings: 20,
+                status: MATCH_STATUS.UPCOMING,
+                teams: {
+                    teamA: nextFixture.teamA,
+                    teamB: nextFixture.teamB,
+                },
+                scheduledAt: null,
+                simulation: { enabled: false, loopForever: false },
+            },
+        },
+        { upsert: true }
+    );
+}
+
 async function advanceAfterInningsEnd(match, completedInnings) {
     if (completedInnings.inningsNumber === 1) {
         const secondBatting =
@@ -487,30 +609,52 @@ async function advanceAfterInningsEnd(match, completedInnings) {
         return;
     }
 
-    // Loop to a fresh cycle while NEVER resetting match.lastSeq
+    // 1. Archive the just-finished match into Recent Results so users can click & view it
+    try {
+        await archiveCompletedCycle(match, completedInnings);
+    } catch (err) {
+        console.warn("Could not archive completed cycle:", err.message);
+    }
+
+    // 2. Rotate teams inside "demo" while keeping _id="demo" and Match.lastSeq strictly increasing
     const nextCycle = match.cycle + 1;
+    const nextFixture = getFixtureForCycle(nextCycle);
+    const nextTeams = {
+        teamA: nextFixture.teamA,
+        teamB: nextFixture.teamB,
+    };
+
     const newInnings1 = await findOrCreateInnings({
         matchId: match._id,
         cycle: nextCycle,
         inningsNumber: 1,
-        battingTeam: match.teams.teamA,
-        bowlingTeam: match.teams.teamB,
+        battingTeam: nextTeams.teamA,
+        bowlingTeam: nextTeams.teamB,
     });
 
     const updatedMatch = await Match.findByIdAndUpdate(
         match._id,
         {
             $set: {
+                title: nextFixture.title,
+                seriesName: nextFixture.seriesName,
+                teams: nextTeams,
                 cycle: nextCycle,
                 currentInningsNumber: 1,
                 currentInnings: newInnings1._id,
                 status: MATCH_STATUS.LIVE,
+                startedAt: new Date(),
+                winner: null,
+                resultDescription: "",
             },
         },
         { returnDocument: "after" }
     );
 
-    // Keep Atlas M0 well below 512 MB by pruning older cycles
+    // 3. Update "Up Next" preview fixture to match the real rotation queue
+    syncUpcomingFixture(nextCycle).catch(() => {});
+
+    // 4. Keep Atlas M0 well below 512 MB by pruning older delivery cycles
     await pruneOldCycles(match._id, nextCycle);
 
     await emitHook("onCycleReset", {
