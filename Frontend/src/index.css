@@ -1,8 +1,332 @@
 @import "tailwindcss";
 
+/* ──────────────────────────────────────────────────────────
+   Matchday Heritage — Dual-Mode Editorial Cricket Palette
+   Light: Warm stadium paper (#F4F1EA) + deep turf (#1E5C40)
+   Dark:  Floodlight charcoal (#111413) + lively pitch (#49A874)
+   Cherry red (#B42318 / #E5484D) is reserved strictly for
+   WICKET alerts and the LIVE broadcast indicator.
+   ────────────────────────────────────────────────────────── */
+
+:root,
+[data-theme="dark"] {
+    --kb-canvas: #111413;
+    --kb-surface: #181d1b;
+    --kb-elevated: #202724;
+    --kb-border: #2a332f;
+    --kb-border-strong: #3c4943;
+    --kb-ink: #f4f1ea;
+    --kb-ink-soft: #d2cec5;
+    --kb-muted: #98a29d;
+    --kb-turf: #49a874;
+    --kb-turf-strong: #2d7d52;
+    --kb-turf-soft: rgba(73, 168, 116, 0.14);
+    --kb-turf-ink: #0f1612;
+    --kb-cherry: #e5484d;
+    --kb-cherry-soft: rgba(229, 72, 77, 0.15);
+    --kb-amber: #e0a030;
+    --kb-amber-soft: rgba(224, 160, 48, 0.15);
+    --kb-ball-bg: #2e8458;
+    --kb-ball-seam: #f4f1ea;
+    --kb-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.65);
+    color-scheme: dark;
+}
+
+[data-theme="light"] {
+    --kb-canvas: #f4f1ea;
+    --kb-surface: #ffffff;
+    --kb-elevated: #ece7dc;
+    --kb-border: #d8d2c5;
+    --kb-border-strong: #b9b1a1;
+    --kb-ink: #141716;
+    --kb-ink-soft: #2e3431;
+    --kb-muted: #58605c;
+    --kb-turf: #1e5c40;
+    --kb-turf-strong: #174933;
+    --kb-turf-soft: rgba(30, 92, 64, 0.1);
+    --kb-turf-ink: #ffffff;
+    --kb-cherry: #b42318;
+    --kb-cherry-soft: rgba(180, 35, 24, 0.09);
+    --kb-amber: #a35d08;
+    --kb-amber-soft: rgba(180, 105, 14, 0.11);
+    --kb-ball-bg: #1e5c40;
+    --kb-ball-seam: #f4f1ea;
+    --kb-shadow: 0 12px 32px -20px rgba(20, 23, 22, 0.22);
+    color-scheme: light;
+}
+
+@theme inline {
+    --color-kb-canvas: var(--kb-canvas);
+    --color-kb-surface: var(--kb-surface);
+    --color-kb-elevated: var(--kb-elevated);
+    --color-kb-border: var(--kb-border);
+    --color-kb-border-strong: var(--kb-border-strong);
+    --color-kb-ink: var(--kb-ink);
+    --color-kb-ink-soft: var(--kb-ink-soft);
+    --color-kb-muted: var(--kb-muted);
+    --color-kb-turf: var(--kb-turf);
+    --color-kb-turf-strong: var(--kb-turf-strong);
+    --color-kb-turf-soft: var(--kb-turf-soft);
+    --color-kb-turf-ink: var(--kb-turf-ink);
+    --color-kb-cherry: var(--kb-cherry);
+    --color-kb-cherry-soft: var(--kb-cherry-soft);
+    --color-kb-amber: var(--kb-amber);
+    --color-kb-amber-soft: var(--kb-amber-soft);
+
+    --font-display: "Barlow Condensed", system-ui, -apple-system, sans-serif;
+    --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
 @layer base {
+    html {
+        background-color: var(--kb-canvas);
+        color: var(--kb-ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+        background-color: var(--kb-canvas);
+        color: var(--kb-ink);
+        min-height: 100vh;
+        transition: background-color 180ms ease, color 180ms ease;
+    }
+
     :focus-visible {
-        outline: 2px solid rgb(52 211 153);
+        outline: 2px solid var(--kb-turf);
         outline-offset: 2px;
+    }
+}
+
+.kb-card {
+    background-color: var(--kb-surface);
+    border: 1px solid var(--kb-border);
+    box-shadow: var(--kb-shadow);
+}
+
+.kb-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ─── Non-blocking Boot Intro (krik[kb]buzz) ─── */
+@keyframes kb-ball-drop {
+    0% {
+        opacity: 0;
+        transform: translateY(-42px) scale(0.76) rotate(-140deg);
+    }
+    55% {
+        opacity: 1;
+        transform: translateY(4px) scale(1.04) rotate(8deg);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1) rotate(0deg);
+    }
+}
+
+@keyframes kb-bat-sweep {
+    0% {
+        opacity: 0;
+        transform: translate(-110%, 35%) rotate(-28deg) scaleX(0.4);
+    }
+    35% {
+        opacity: 0.95;
+    }
+    100% {
+        opacity: 0;
+        transform: translate(115%, -35%) rotate(-28deg) scaleX(1.1);
+    }
+}
+
+@keyframes kb-word-left {
+    0% {
+        opacity: 0;
+        transform: translateX(18px);
+        clip-path: inset(0 0 0 100%);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+@keyframes kb-word-right {
+    0% {
+        opacity: 0;
+        transform: translateX(-18px);
+        clip-path: inset(0 100% 0 0);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+@keyframes kb-intro-exit {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.015);
+        visibility: hidden;
+    }
+}
+
+.kb-intro-ball {
+    animation: kb-ball-drop 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-intro-bat {
+    animation: kb-bat-sweep 520ms cubic-bezier(0.32, 0.72, 0, 1) 280ms both;
+}
+
+.kb-intro-left {
+    animation: kb-word-left 420ms cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
+}
+
+.kb-intro-right {
+    animation: kb-word-right 420ms cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
+}
+
+.kb-intro-leaving {
+    animation: kb-intro-exit 260ms ease forwards;
+    pointer-events: none;
+}
+
+/* ─── Scoreboard Tick & Broadcast Event Celebrations ─── */
+@keyframes kb-digit-pop {
+    0% {
+        transform: translateY(-6px);
+        opacity: 0.45;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes kb-rail-sweep {
+    0% {
+        transform: scaleX(0);
+        opacity: 0;
+    }
+    20% {
+        opacity: 1;
+    }
+    70% {
+        transform: scaleX(1);
+        opacity: 1;
+    }
+    100% {
+        transform: scaleX(1);
+        opacity: 0;
+    }
+}
+
+@keyframes kb-arc-draw {
+    0% {
+        stroke-dashoffset: 260;
+        opacity: 0;
+    }
+    15% {
+        opacity: 1;
+    }
+    72% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 0;
+    }
+}
+
+@keyframes kb-wicket-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(229, 72, 77, 0);
+    }
+    25% {
+        box-shadow: 0 0 0 3px var(--kb-cherry-soft);
+    }
+    55% {
+        box-shadow: 0 0 0 1px var(--kb-cherry);
+    }
+}
+
+@keyframes kb-bail-tilt {
+    0% {
+        transform: translate(0, 0) rotate(0deg);
+    }
+    28% {
+        transform: translate(4px, -7px) rotate(26deg);
+    }
+    72% {
+        transform: translate(5px, -5px) rotate(22deg);
+    }
+    100% {
+        transform: translate(0, 0) rotate(0deg);
+    }
+}
+
+@keyframes kb-banner-in {
+    0% {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.kb-digit-pop {
+    animation: kb-digit-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kb-rail-sweep {
+    transform-origin: left center;
+    animation: kb-rail-sweep 1750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-arc-draw {
+    stroke-dasharray: 260;
+    animation: kb-arc-draw 2100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-wicket-pulse {
+    animation: kb-wicket-pulse 1800ms ease-out;
+}
+
+.kb-bail-tilt {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: kb-bail-tilt 2100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-banner-in {
+    animation: kb-banner-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Reduced motion: keep updates sharp and instant */
+@media (prefers-reduced-motion: reduce) {
+    .kb-intro-ball,
+    .kb-intro-bat,
+    .kb-intro-left,
+    .kb-intro-right,
+    .kb-intro-leaving,
+    .kb-digit-pop,
+    .kb-rail-sweep,
+    .kb-arc-draw,
+    .kb-wicket-pulse,
+    .kb-bail-tilt,
+    .kb-banner-in {
+        animation: none !important;
     }
 }
