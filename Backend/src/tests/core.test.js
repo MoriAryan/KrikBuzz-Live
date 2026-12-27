@@ -155,6 +155,9 @@ test("Ask the Match fallback stays grounded and refuses off-topic questions", ()
     assert.match(top, /V\. Kohli/);
     assert.match(top, /42/);
 
+    const greeting = answerFromFactsFallback("Hey what's up", facts);
+    assert.match(greeting, /KrikBuzz Ask AI/i);
+
     const refusal = answerFromFactsFallback(
         "Who won the 2011 World Cup?",
         facts

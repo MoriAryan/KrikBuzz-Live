@@ -485,6 +485,15 @@ export function answerFromFactsFallback(question, facts) {
     const q = String(question || "").toLowerCase().trim();
     const inn = facts.currentInnings;
 
+    // Friendly greeting handling (stays honest & points users to live match questions)
+    if (
+        /^(hi|hey|hello|hola|namaste|yo|sup|hey what'?s up|what'?s up|hello what are you doing|how are you|who are you|help)\b[!.? ]*$/i.test(
+            q
+        )
+    ) {
+        return `Hey! I'm KrikBuzz Ask AI for ${facts.match.title}. I only answer from live match data — try asking "Who is the top scorer?", "Last over summary?", "Current run rate?", or "How many extras?".`;
+    }
+
     // Guardrail: reject obviously off-topic / external / historical questions immediately
     const offTopicPatterns = [
         /\b(world cup|2011|2015|2019|2023|2024|ipl|weather|rain|temperature|eat|lunch|dinner|wife|age|height|salary|net worth|birthday|career|biography|president|prime minister|pitch report|stadium capacity)\b/i,
@@ -584,6 +593,7 @@ export async function answerMatchQuestion(question, facts) {
     const systemPrompt = [
         "You are KrikBuzz 'Ask the Match', a strictly data-grounded cricket assistant.",
         "Answer the user's question in 1-2 short sentences using ONLY the JSON match facts provided.",
+        "If the user just says hi/hello/what's up/help, reply warmly in 1 sentence and suggest 2-3 match questions they can ask.",
         "STRICT RULES:",
         "1. NEVER invent, guess, extrapolate, or use outside knowledge (no historical stats, career stats, weather, players' personal info, or predictions).",
         "2. Copy numbers verbatim from the JSON facts.",

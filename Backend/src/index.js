@@ -33,9 +33,13 @@ connectDB()
 
         // Wire simulator events straight into WebSocket broadcast (non-blocking)
         registerSimulatorHooks({
-            onBall: ({ matchId, ball, delivery, innings }) => {
+            onBall: ({ matchId, match, ball, delivery, innings }) => {
                 // 1. Broadcast immediately (< 1s SLA) — NEVER wait for AI commentary
-                broadcastBall(matchId, ball, formatInningsSummary(innings));
+                broadcastBall(
+                    matchId,
+                    ball,
+                    formatInningsSummary(innings, match?.oversPerInnings || 20)
+                );
 
                 // 2. Fire-and-forget async commentary enrichment
                 void (async () => {
@@ -115,12 +119,15 @@ connectDB()
                     }
                 })();
             },
-            onCycleReset: ({ matchId, cycle, innings }) => {
+            onCycleReset: ({ matchId, match, cycle, innings }) => {
                 broadcast(matchId, {
                     type: "match_cycle",
                     matchId,
                     cycle,
-                    innings: formatInningsSummary(innings),
+                    innings: formatInningsSummary(
+                        innings,
+                        match?.oversPerInnings || 20
+                    ),
                 });
             },
         });

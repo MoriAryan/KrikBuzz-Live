@@ -337,6 +337,7 @@ async function runSingleBall(matchId) {
     // 6. Emit hooks (WS broadcast happens immediately before async AI commentary)
     await emitHook("onBall", {
         matchId: match._id,
+        match: updatedMatch,
         ball: formattedBall,
         delivery,
         innings: updatedInnings,

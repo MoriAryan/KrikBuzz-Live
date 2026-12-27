@@ -386,23 +386,54 @@ export function MatchCentrePage() {
                         (event.innings !== prev.currentInnings.inningsNumber ||
                             event.cycle !== prev.match.cycle);
 
+                    const maxOvers = prev.match.oversPerInnings || 20;
+                    const baseRuns =
+                        event.inningsState?.runs ?? event.score.runs;
+                    const baseWickets =
+                        event.inningsState?.wickets ?? event.score.wickets;
+                    const baseLegalBalls =
+                        event.inningsState?.legalBalls ?? event.score.legalBalls;
+                    const baseTarget =
+                        event.inningsState?.target ??
+                        prev.currentInnings?.target ??
+                        null;
+                    const ballsRemaining = Math.max(
+                        0,
+                        maxOvers * 6 - baseLegalBalls
+                    );
+                    const consistentOvers = `${Math.floor(baseLegalBalls / 6)}.${baseLegalBalls % 6}`;
+                    const consistentRunRate =
+                        baseLegalBalls > 0
+                            ? Number(((baseRuns * 6) / baseLegalBalls).toFixed(2))
+                            : 0;
+                    const consistentRRR =
+                        baseTarget && ballsRemaining > 0
+                            ? Number(
+                                  (
+                                      (Math.max(0, baseTarget - baseRuns) * 6) /
+                                      ballsRemaining
+                                  ).toFixed(2)
+                              )
+                            : null;
+
                     const nextInnings = event.inningsState
                         ? {
                               ...event.inningsState,
-                              overs:
-                                  event.score?.overs ??
-                                  event.inningsState.overs,
-                              runRate:
-                                  event.score?.runRate ??
-                                  event.inningsState.runRate,
+                              runs: baseRuns,
+                              wickets: baseWickets,
+                              legalBalls: baseLegalBalls,
+                              overs: consistentOvers,
+                              runRate: consistentRunRate,
+                              requiredRunRate: consistentRRR,
                           }
                         : {
                               ...prev.currentInnings,
-                              runs: event.score.runs,
-                              wickets: event.score.wickets,
-                              legalBalls: event.score.legalBalls,
-                              overs: event.score.overs,
-                              runRate: event.score.runRate,
+                              runs: baseRuns,
+                              wickets: baseWickets,
+                              legalBalls: baseLegalBalls,
+                              overs: consistentOvers,
+                              runRate: consistentRunRate,
+                              requiredRunRate: consistentRRR,
                               inningsNumber: event.innings,
                           };
 
@@ -533,6 +564,7 @@ export function MatchCentrePage() {
                             cycle: event.cycle,
                             currentInningsNumber: 1,
                         },
+                        innings: event.innings ? [event.innings] : [],
                         currentInnings: event.innings,
                         playerStats: { batting: [], bowling: [] },
                         currentOver: { overNumber: 1, balls: [] },

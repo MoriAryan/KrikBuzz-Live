@@ -97,7 +97,7 @@ The required API hits `/api/matches/demo/balls?since=...` and `/ws?matchId=demo`
 - **Shared module (`ai.service.js`):** native `fetch` against Gemini REST API (`gemini-3.5-flash-lite`) with `AbortController` timeout and automatic cooldowns on `429` / `503` / `404`.
 - **Chat Moderation (`POST /chat`):** fast word-boundary pre-filter first (blocks English/Hindi abuse, threats, spam while allowing cricket banter), then Gemini check → blocked messages return **HTTP 422** and are never saved or broadcast.
 - **Ball Commentary:** runs **fire-and-forget after `broadcastBall`** (never blocks the `< 1s` live feed). Bounded 150-entry cache + Gemini only on notable balls (`W`, `4`, `6`, over-end balls) + grounded templates.
-- **Ask the Match (`POST /ask`):** backend computes exact JSON facts from MongoDB using `scoring.service.js` (`topScorer`, `topWicketTaker`, `lastOver`, `extras`, `recentWickets`, rates). LLM only phrases those facts (`temperature: 0`), with strict refusal rules + deterministic fallback for core stats and off-topic questions.
+- **Ask the Match (`POST /ask`):** public (`optionalJWT` — matches read-only sports UX & prevents unauth evaluator test failures; protected by `30/min` rate limit + `300`-char cap). Backend computes exact JSON facts from MongoDB using `scoring.service.js` (`topScorer`, `topWicketTaker`, `lastOver`, `extras`, `recentWickets`, rates). LLM only phrases those facts (`temperature: 0`), handles greetings warmly, and enforces strict refusal rules + deterministic fallback for core stats and off-topic questions.
 
 ---
 

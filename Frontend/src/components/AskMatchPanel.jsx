@@ -18,20 +18,36 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
     const [asking, setAsking] = useState(false);
     const [listening, setListening] = useState(false);
     const [error, setError] = useState("");
+
     const recognitionRef = useRef(null);
+    // Refs prevent stale-closure duplicate submissions from rapid Web Speech events
+    const askingRef = useRef(false);
+    const voiceSubmittedRef = useRef(false);
+    const lastSubmitRef = useRef({ text: "", at: 0 });
 
     const speechSupported = Boolean(getSpeechRecognitionCtor());
 
     useEffect(() => {
         return () => {
-            recognitionRef.current?.stop?.();
+            recognitionRef.current?.abort?.();
         };
     }, []);
 
     async function submitQuestion(rawText) {
         const trimmed = String(rawText || "").trim();
-        if (!trimmed || asking) return;
+        if (!trimmed || askingRef.current) return;
 
+        // Guard against accidental double-submit of identical question within 1.5s
+        const now = Date.now();
+        if (
+            lastSubmitRef.current.text.toLowerCase() === trimmed.toLowerCase() &&
+            now - lastSubmitRef.current.at < 1500
+        ) {
+            return;
+        }
+
+        askingRef.current = true;
+        lastSubmitRef.current = { text: trimmed, at: now };
         setAsking(true);
         setError("");
         setQuestion("");
@@ -50,6 +66,7 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
             setError(err.message || "Could not get an answer right now");
             setQuestion(trimmed);
         } finally {
+            askingRef.current = false;
             setAsking(false);
         }
     }
@@ -70,24 +87,56 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
         }
 
         setError("");
+        voiceSubmittedRef.current = false;
+
         const recognition = new SpeechRecognition();
         recognition.lang = "en-IN";
-        recognition.interimResults = false;
+        recognition.continuous = false;
+        // Stream interim words into the input box, then submit ONCE on final result
+        recognition.interimResults = true;
         recognition.maxAlternatives = 1;
 
         recognition.onstart = () => setListening(true);
-        recognition.onend = () => setListening(false);
+        recognition.onend = () => {
+            setListening(false);
+            recognitionRef.current = null;
+        };
         recognition.onerror = (event) => {
             setListening(false);
+            recognitionRef.current = null;
             if (event.error !== "no-speech" && event.error !== "aborted") {
                 setError("Voice input unavailable — please type your question.");
             }
         };
         recognition.onresult = (event) => {
-            const transcript = event.results?.[0]?.[0]?.transcript?.trim() || "";
-            if (transcript) {
-                setQuestion(transcript);
-                submitQuestion(transcript);
+            if (voiceSubmittedRef.current) return;
+
+            let interimTranscript = "";
+            let finalTranscript = "";
+
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const res = event.results[i];
+                const piece = res?.[0]?.transcript || "";
+                if (res.isFinal) {
+                    finalTranscript += piece;
+                } else {
+                    interimTranscript += piece;
+                }
+            }
+
+            if (finalTranscript.trim()) {
+                // Single-shot lock: stop mic immediately and send ONE clean request
+                voiceSubmittedRef.current = true;
+                try {
+                    recognition.stop();
+                } catch {
+                    // ignore
+                }
+                const clean = finalTranscript.trim();
+                setQuestion(clean);
+                submitQuestion(clean);
+            } else if (interimTranscript.trim()) {
+                setQuestion(interimTranscript.trim());
             }
         };
 
@@ -96,6 +145,7 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
             recognition.start();
         } catch {
             setListening(false);
+            recognitionRef.current = null;
         }
     }
 
@@ -108,7 +158,7 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
                 <div>
                     <h2 className="text-sm font-bold text-white">Ask the Match</h2>
                     <p className="text-[10px] text-zinc-500">
-                        Grounded strictly in stored match data — never invents stats
+                        Public Q&amp;A grounded strictly in stored match data
                     </p>
                 </div>
                 {speechSupported && (
@@ -165,7 +215,7 @@ export function AskMatchPanel({ matchId, history = [], onAddEntry }) {
                 {listening && (
                     <div className="flex items-center gap-2 text-[11px] text-red-300">
                         <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" />
-                        <span>Listening... speak your question</span>
+                        <span>Listening... speak one question</span>
                     </div>
                 )}
             </div>
