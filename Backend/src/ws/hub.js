@@ -157,13 +157,42 @@ function sendReplayAndDrain(client, missedEvents) {
     client.isReplaying = false;
 }
 
+function rejectAndClose(ws, code, reason, message) {
+    const payload = JSON.stringify({ type: "error", message });
+    const forceTimer = setTimeout(() => {
+        try {
+            ws.terminate();
+        } catch {
+            // already closed
+        }
+    }, 1000);
+    forceTimer.unref?.();
+
+    if (ws.readyState !== WebSocket.OPEN) {
+        clearTimeout(forceTimer);
+        return;
+    }
+
+    try {
+        ws.send(payload, () => {
+            try {
+                ws.close(code, reason);
+            } catch {
+                ws.terminate();
+            }
+        });
+    } catch {
+        clearTimeout(forceTimer);
+        ws.terminate();
+    }
+}
+
 async function handleConnection(ws, req) {
     let url;
     try {
         url = new URL(req.url || "/ws", "http://localhost");
     } catch {
-        safeSend(ws, JSON.stringify({ type: "error", message: "Invalid URL" }));
-        ws.close(1008, "Invalid URL");
+        rejectAndClose(ws, 1008, "Invalid URL", "Invalid URL");
         return;
     }
 
@@ -173,38 +202,32 @@ async function handleConnection(ws, req) {
         rawSince === null || rawSince === "" ? 0 : Number.parseInt(rawSince, 10);
 
     if (getTotalClientCount() >= MAX_WS_CONNECTIONS) {
-        safeSend(
+        rejectAndClose(
             ws,
-            JSON.stringify({
-                type: "error",
-                message: "Stadium is at full capacity right now — please retry shortly.",
-            })
+            1013,
+            "Server at capacity",
+            "Stadium is at full capacity right now — please retry shortly."
         );
-        ws.close(1013, "Server at capacity");
         return;
     }
 
     if (!matchId || matchId.length > 64 || !/^[a-zA-Z0-9_-]+$/.test(matchId)) {
-        safeSend(
+        rejectAndClose(
             ws,
-            JSON.stringify({
-                type: "error",
-                message: "Query param 'matchId' is required and must be alphanumeric",
-            })
+            1008,
+            "Invalid matchId",
+            "Query param 'matchId' is required and must be alphanumeric"
         );
-        ws.close(1008, "Invalid matchId");
         return;
     }
 
     if (Number.isNaN(since) || since < 0) {
-        safeSend(
+        rejectAndClose(
             ws,
-            JSON.stringify({
-                type: "error",
-                message: "Query param 'since' must be a non-negative integer",
-            })
+            1008,
+            "Invalid since",
+            "Query param 'since' must be a non-negative integer"
         );
-        ws.close(1008, "Invalid since");
         return;
     }
 
@@ -315,6 +338,8 @@ export function initWebSocketHub(server) {
         server,
         path: "/ws",
         maxPayload: MAX_WS_PAYLOAD_BYTES,
+        // Small JSON ball payloads benefit from skipping zlib compression (saves free-tier CPU & tail latency)
+        perMessageDeflate: false,
     });
     wss.on("connection", handleConnection);
 
