@@ -11,6 +11,7 @@ import { PredictionsPanel } from "../components/PredictionsPanel.jsx";
 import { LeaderboardPanel } from "../components/LeaderboardPanel.jsx";
 import { ChatPanel } from "../components/ChatPanel.jsx";
 import { AskMatchPanel } from "../components/AskMatchPanel.jsx";
+import { InningsSummaryCard } from "../components/InningsSummaryCard.jsx";
 
 function updatePlayerStatsWithBall(prevStats, ball) {
     const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
@@ -405,6 +406,33 @@ export function MatchCentrePage() {
                 });
             }
 
+            if (event.type === "innings_summary" && event.summary) {
+                setMatchData((prev) => {
+                    if (!prev) return prev;
+                    const existing = prev.innings || [];
+                    const idx = existing.findIndex(
+                        (i) =>
+                            i.cycle === event.cycle &&
+                            i.inningsNumber === event.inningsNumber
+                    );
+                    const updatedEntry = {
+                        cycle: event.cycle,
+                        inningsNumber: event.inningsNumber,
+                        battingTeam: event.battingTeam,
+                        runs: event.runs,
+                        wickets: event.wickets,
+                        summary: event.summary,
+                    };
+                    const nextInningsList =
+                        idx >= 0
+                            ? existing.map((item, i) =>
+                                  i === idx ? { ...item, ...updatedEntry } : item
+                              )
+                            : [...existing, updatedEntry];
+                    return { ...prev, innings: nextInningsList };
+                });
+            }
+
             if (event.type === "match_cycle") {
                 setMatchData((prev) => {
                     if (!prev) return prev;
@@ -557,6 +585,8 @@ export function MatchCentrePage() {
                     ) : undefined
                 }
             />
+
+            <InningsSummaryCard summaries={matchData.innings || []} />
 
             {/* Main content tabs */}
             <div

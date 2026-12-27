@@ -604,3 +604,110 @@ export async function answerMatchQuestion(question, facts) {
 
     return answer;
 }
+
+// ---------- G2: AI Innings Summary (3 Highlights, Strictly Grounded) ----------
+
+export function buildInningsSummaryFallback({
+    battingTeam,
+    bowlingTeam,
+    runs,
+    wickets,
+    overs,
+    runRate,
+    topScorer,
+    topWicketTaker,
+    fours,
+    sixes,
+    target,
+}) {
+    const headline = `${battingTeam} posted ${runs}/${wickets} in ${overs} overs (RR ${runRate.toFixed(2)})${target ? ` chasing ${target}` : ""}.`;
+    const h1 = topScorer
+        ? `Top knock: ${topScorer.name} scored ${topScorer.runs} off ${topScorer.balls} balls (${topScorer.fours}x4, ${topScorer.sixes}x6).`
+        : `${battingTeam} finished at ${runs}/${wickets} with no individual half-century recorded.`;
+    const h2 =
+        topWicketTaker && topWicketTaker.wickets > 0
+            ? `Pick of the bowlers: ${topWicketTaker.name} claimed ${topWicketTaker.wickets}/${topWicketTaker.runsConceded} in ${topWicketTaker.overs} overs.`
+            : `${bowlingTeam} bowled tidily through ${overs} overs (RR ${runRate.toFixed(2)}).`;
+    const h3 = `Boundary count: ${fours} fours and ${sixes} sixes across the innings.`;
+
+    return {
+        text: headline,
+        highlights: [h1, h2, h3],
+        generatedAt: new Date(),
+    };
+}
+
+export async function generateInningsSummary(match, inningsDoc) {
+    const deliveries = await Delivery.find({
+        match: match._id,
+        innings: inningsDoc._id,
+    })
+        .sort({ seq: 1 })
+        .lean();
+
+    const { batting, bowling } = computePlayerStats(deliveries);
+    const topScorer =
+        [...batting].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0] ||
+        null;
+    const topWicketTaker =
+        [...bowling].sort(
+            (a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded
+        )[0] || null;
+    const fours = batting.reduce((s, b) => s + b.fours, 0);
+    const sixes = batting.reduce((s, b) => s + b.sixes, 0);
+    const overs = formatOvers(inningsDoc.legalBalls);
+    const runRate = calcRunRate(inningsDoc.runs, inningsDoc.legalBalls);
+
+    const fallbackPayload = {
+        battingTeam: inningsDoc.battingTeam,
+        bowlingTeam: inningsDoc.bowlingTeam,
+        runs: inningsDoc.runs,
+        wickets: inningsDoc.wickets,
+        overs,
+        runRate,
+        topScorer,
+        topWicketTaker,
+        fours,
+        sixes,
+        target: inningsDoc.target || null,
+    };
+
+    const fallback = buildInningsSummaryFallback(fallbackPayload);
+    if (!isGeminiConfigured()) return fallback;
+
+    const raw = await callGemini({
+        systemPrompt: [
+            "You summarize a completed cricket innings using ONLY the JSON facts provided.",
+            "Never invent any stat, player, or event not in the JSON.",
+            'Respond with STRICT JSON only: {"text": "1 short headline sentence", "highlights": ["bullet 1", "bullet 2", "bullet 3"]}.',
+            "Exactly 3 short highlights (max 18 words each).",
+        ].join(" "),
+        userPrompt: JSON.stringify(fallbackPayload),
+        maxOutputTokens: 180,
+        temperature: 0.2,
+        timeoutMs: 5000,
+    });
+
+    if (!raw) return fallback;
+
+    try {
+        const cleaned = raw.replace(/```json|```/gi, "").trim();
+        const parsed = JSON.parse(cleaned);
+        if (
+            typeof parsed.text === "string" &&
+            Array.isArray(parsed.highlights) &&
+            parsed.highlights.length === 3 &&
+            parsed.highlights.every((h) => typeof h === "string" && h.trim())
+        ) {
+            return {
+                text: parsed.text.trim(),
+                highlights: parsed.highlights.map((h) => h.trim()),
+                generatedAt: new Date(),
+            };
+        }
+    } catch {
+        // Malformed LLM output -> safe deterministic summary
+    }
+
+    return fallback;
+}

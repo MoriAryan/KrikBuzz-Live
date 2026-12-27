@@ -16,8 +16,12 @@ import {
 } from "./ws/hub.js";
 import { formatInningsSummary } from "./utils/ballFormatter.js";
 import { settleOverPredictions } from "./services/prediction.service.js";
-import { generateBallCommentary } from "./services/ai.service.js";
+import {
+    generateBallCommentary,
+    generateInningsSummary,
+} from "./services/ai.service.js";
 import { Delivery } from "./models/delivery.model.js";
+import { Innings } from "./models/innings.model.js";
 
 const port = process.env.PORT || 5000;
 
@@ -81,6 +85,35 @@ connectDB()
                     settledCount: settled.settledCount,
                     leaderboard: settled.leaderboard,
                 });
+            },
+            onInningsEnd: ({ match, innings }) => {
+                // Fire-and-forget G2 AI innings summary (3 highlights)
+                void (async () => {
+                    try {
+                        const summary = await generateInningsSummary(
+                            match,
+                            innings
+                        );
+                        await Innings.findByIdAndUpdate(innings._id, {
+                            $set: { summary },
+                        });
+                        broadcast(match._id, {
+                            type: "innings_summary",
+                            matchId: match._id,
+                            cycle: innings.cycle,
+                            inningsNumber: innings.inningsNumber,
+                            battingTeam: innings.battingTeam,
+                            runs: innings.runs,
+                            wickets: innings.wickets,
+                            summary,
+                        });
+                    } catch (err) {
+                        console.warn(
+                            `Innings summary skipped for I${innings.inningsNumber}:`,
+                            err.message
+                        );
+                    }
+                })();
             },
             onCycleReset: ({ matchId, cycle, innings }) => {
                 broadcast(matchId, {
