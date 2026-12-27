@@ -209,6 +209,7 @@ export function PredictionsPanel({
                     <ul className="mt-2 space-y-1.5 max-h-48 overflow-y-auto pr-1">
                         {myPredictions.slice(0, 6).map((pred) => {
                             const settled = pred.status === "SETTLED";
+                            const isVoid = pred.status === "VOID";
                             return (
                                 <li
                                     key={pred._id}
@@ -231,16 +232,22 @@ export function PredictionsPanel({
                                     </div>
                                     <span
                                         className={`font-bold tabular-nums ${
-                                            !settled
-                                                ? "text-amber-300"
-                                                : pred.points === 10
-                                                  ? "text-emerald-400"
-                                                  : pred.points === 3
-                                                    ? "text-sky-300"
-                                                    : "text-zinc-500"
+                                            isVoid
+                                                ? "text-zinc-500"
+                                                : !settled
+                                                  ? "text-amber-300"
+                                                  : pred.points === 10
+                                                    ? "text-emerald-400"
+                                                    : pred.points === 3
+                                                      ? "text-sky-300"
+                                                      : "text-zinc-500"
                                         }`}
                                     >
-                                        {settled ? `+${pred.points}` : "LOCKED"}
+                                        {isVoid
+                                            ? "VOID"
+                                            : settled
+                                              ? `+${pred.points}`
+                                              : "LOCKED"}
                                     </span>
                                 </li>
                             );

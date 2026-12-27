@@ -43,8 +43,11 @@ const signupUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Please provide a valid email address");
     }
 
-    if (password.length < 6 || password.length > 128) {
-        throw new ApiError(400, "Password must be between 6 and 128 characters");
+    if (password.length < 6 || Buffer.byteLength(password, "utf8") > 72) {
+        throw new ApiError(
+            400,
+            "Password must be at least 6 characters and at most 72 bytes"
+        );
     }
 
     // 3. check duplicate email

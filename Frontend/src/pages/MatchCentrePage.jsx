@@ -368,6 +368,7 @@ export function MatchCentrePage() {
     const handleSocketEvent = useCallback(
         (event) => {
             if (event.type === "ball") {
+                setIsOfflineSnapshot(false);
                 if (
                     event.isWicket &&
                     !event.replay &&
@@ -469,6 +470,21 @@ export function MatchCentrePage() {
                           )
                         : updatePlayerStatsWithBall(prev.playerStats, event);
 
+                    const existingInningsList = prev.innings || [];
+                    const innIdx = existingInningsList.findIndex(
+                        (i) => i.inningsNumber === nextInnings.inningsNumber
+                    );
+                    const nextInningsList =
+                        switchedInnings && event.innings !== prev.currentInnings?.inningsNumber && event.innings === 1
+                            ? [nextInnings]
+                            : innIdx >= 0
+                              ? existingInningsList.map((item, i) =>
+                                    i === innIdx
+                                        ? { ...item, ...nextInnings }
+                                        : item
+                                )
+                              : [...existingInningsList, nextInnings];
+
                     return {
                         ...prev,
                         match: {
@@ -479,7 +495,9 @@ export function MatchCentrePage() {
                                 event.seq
                             ),
                             currentInningsNumber: event.innings,
+                            innings: nextInningsList,
                         },
+                        innings: nextInningsList,
                         currentInnings: nextInnings,
                         currentOver: nextOver,
                         playerStats: nextPlayerStats,
@@ -778,6 +796,7 @@ export function MatchCentrePage() {
             <ScoreboardCard
                 match={match}
                 currentInnings={currentInnings}
+                inningsList={matchData.innings || []}
                 playerStats={playerStats}
                 currentOver={currentOver}
                 connectionBadge={
@@ -789,17 +808,28 @@ export function MatchCentrePage() {
 
             <InningsSummaryCard summaries={matchData.innings || []} />
 
-            {/* Main content tabs */}
+            {/* Main content tabs with arrow-key navigation & proper ARIA tabpanel linkage */}
             <div
                 role="tablist"
                 aria-label="Match views"
+                onKeyDown={(e) => {
+                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                    e.preventDefault();
+                    const idx = TABS.findIndex((t) => t.id === activeTab);
+                    const delta = e.key === "ArrowRight" ? 1 : -1;
+                    const nextIdx = (idx + delta + TABS.length) % TABS.length;
+                    setActiveTab(TABS[nextIdx].id);
+                }}
                 className="flex flex-wrap gap-2 border-b border-zinc-800 pb-2"
             >
                 {TABS.map((tab) => (
                     <button
                         key={tab.id}
+                        id={`tab-${tab.id}`}
                         role="tab"
                         aria-selected={activeTab === tab.id}
+                        aria-controls={`panel-${tab.id}`}
+                        tabIndex={activeTab === tab.id ? 0 : -1}
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
                         className={`${
@@ -816,7 +846,12 @@ export function MatchCentrePage() {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-3">
-                <div className="lg:col-span-2">
+                <div
+                    id={`panel-${activeTab}`}
+                    role="tabpanel"
+                    aria-labelledby={`tab-${activeTab}`}
+                    className="lg:col-span-2"
+                >
                     {activeTab === "scorecard" ? (
                         <ScorecardTable playerStats={playerStats} />
                     ) : activeTab === "chat" ? (

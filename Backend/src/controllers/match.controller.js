@@ -196,9 +196,19 @@ const simulateBall = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Invalid match ID");
     }
 
-    const matchExists = await Match.exists({ _id: matchId });
-    if (!matchExists) {
+    const match = await Match.findById(matchId)
+        .select("simulation oversPerInnings")
+        .lean();
+    if (!match) {
         throw new ApiError(404, `Match "${matchId}" not found`);
+    }
+
+    // Prevent public demo admin from turning static upcoming/archived fixtures LIVE
+    if (!match.simulation?.enabled) {
+        throw new ApiError(
+            403,
+            `Simulation is disabled for match "${matchId}"`
+        );
     }
 
     const { ball, innings } = await generateNextBall(matchId);
@@ -206,7 +216,7 @@ const simulateBall = asyncHandler(async (req, res) => {
     return res.status(200).json({
         ball,
         score: ball.score,
-        innings: formatInningsSummary(innings),
+        innings: formatInningsSummary(innings, match.oversPerInnings),
     });
 });
 

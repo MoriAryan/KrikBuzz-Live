@@ -37,13 +37,13 @@ function warnOnce(key, message) {
 }
 
 // Deterministic pre-filter for obvious abuse, harassment, and threats.
-// Uses word boundaries so normal words & cricket banter ("pass", "class", "attack") are never flagged.
+// Normalizes leetspeak, spaced letters ("f u c k"), and repeated chars ("fuuuck").
 const BLOCKED_PATTERNS = [
-    /\b(fuck|fucking|fucker|shit|bullshit|bitch|asshole|bastard|dickhead|slut|whore)\b/i,
-    /\b(motherfucker|mf|stfu|kys)\b/i,
+    /\b(fuck\w*|shit\w*|bullshit|bitch\w*|asshole\w*|bastard\w*|dickhead\w*|slut\w*|whore\w*)\b/i,
+    /\b(motherfuck\w*|mf|stfu|kys)\b/i,
     /\b(kill yourself|go die|i will kill you|rape|terrorist)\b/i,
-    /\b(nigger|faggot|retard|retarded)\b/i,
-    /\b(madarchod|bhenchod|chutiya|gaandu|harami|randi|bhosdike)\b/i,
+    /\b(nigger\w*|faggot\w*|retard\w*)\b/i,
+    /\b(madarchod\w*|bhenchod\w*|chutiy\w*|gaand\w*|gandu\w*|harami\w*|randi\w*|bhosdik\w*)\b/i,
     /\b(scam link|free money click|buy followers|crypto giveaway)\b/i,
 ];
 
@@ -157,12 +157,37 @@ export async function callGemini({
     }
 }
 
+function normalizeForModeration(text) {
+    // 1. Decode common leetspeak substitutions
+    const deLeet = String(text || "")
+        .toLowerCase()
+        .replace(/0/g, "o")
+        .replace(/1/g, "i")
+        .replace(/3/g, "e")
+        .replace(/4/g, "a")
+        .replace(/5/g, "s")
+        .replace(/7/g, "t")
+        .replace(/@/g, "a")
+        .replace(/\$/g, "s");
+
+    // 2. Collapse stretched letters (e.g. "fuuuuuck" -> "fuck", "shiiit" -> "shit")
+    const collapsed = deLeet.replace(/(.)\1{2,}/g, "$1");
+
+    // 3. Join runs of single spaced characters (e.g. "f u c k" -> "fuck")
+    const unspaced = collapsed.replace(
+        /\b(?:[a-z]\s+){2,}[a-z]\b/g,
+        (chunk) => chunk.replace(/\s+/g, "")
+    );
+
+    return { raw: String(text || "").trim(), collapsed, unspaced };
+}
+
 export function checkModerationFallback(text) {
-    // Normalize repeated obfuscation (e.g. "f u c k" or "shiiit" minimal check)
-    const normalized = String(text || "").trim();
+    const { raw, collapsed, unspaced } = normalizeForModeration(text);
+    const candidates = [raw, collapsed, unspaced];
 
     for (const pattern of BLOCKED_PATTERNS) {
-        if (pattern.test(normalized)) {
+        if (candidates.some((sample) => pattern.test(sample))) {
             return {
                 allowed: false,
                 reason: "Message violates community guidelines (abusive language or harassment).",

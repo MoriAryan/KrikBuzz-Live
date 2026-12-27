@@ -34,8 +34,8 @@ const verifyJWT = asyncHandler(async (req, _res, next) => {
 
         req.user = user;
         next();
-    } catch (error) {
-        throw new ApiError(401, error?.message || "Invalid access token");
+    } catch {
+        throw new ApiError(401, "Invalid or expired access token");
     }
 });
 
