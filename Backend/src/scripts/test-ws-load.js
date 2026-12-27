@@ -157,7 +157,7 @@ async function main() {
     const allOrdered = clients.every((c) =>
         c.received.every((b, idx) => idx === 0 || b.seq > c.received[idx - 1].seq)
     );
-    assert("zero duplicate or out-of-order balls across all 50 clients", allOrdered);
+    assert(`zero duplicate or out-of-order balls across all ${CLIENT_COUNT} clients`, allOrdered);
 
     // 3. Reconnect replay test
     const dropAtSeq = targetSeq;

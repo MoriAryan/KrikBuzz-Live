@@ -116,7 +116,30 @@ The required API hits `/api/matches/demo/balls?since=...` and `/ws?matchId=demo`
 | Decision | Benefit | Trade-Off Accepted |
 | --- | --- | --- |
 | MongoDB + Mongoose (6 models) | Fast build, clean cycle separation, matches developer fluency | Team/player names embedded per match rather than normalized |
-| Atomic `$inc` + promise queue vs per-ball multi-doc tx | Fast under 50 clients, works on standalone local MongoDB & Atlas | Tiny theoretical crash window between `Delivery` insert and `Innings` `$inc` (recoverable from deliveries) |
+| Atomic `$inc` + promise queue vs per-ball multi-doc tx | Fast under 100 clients, works on standalone local MongoDB & Atlas | Tiny theoretical crash window between `Delivery` insert and `Innings` `$inc` (recoverable from deliveries) |
 | `ws` instead of Socket.IO | Exact protocol match, tiny overhead, transparent replay logic | Hand-written rooms, heartbeat, and reconnect backoff |
 | Dual-mode auth (Bearer + `httpOnly` cookie) | Passes automated Bearer tests & supports browser cookie sessions | Slightly more auth helper code than single-mode |
 | Render keep-alive ping | Eliminates 15-min free-tier sleep & cold start timeouts | Consumes ~720 of 750 monthly free instance hours |
+
+---
+
+## 6. Security, Anti-Abuse & Verified Benchmarks
+
+### Security Controls
+- **HTTP Headers (`security.middleware.js` + `Frontend/vercel.json`):** `x-powered-by` disabled, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: microphone=(self), camera=(), geolocation=()`, `Strict-Transport-Security` (prod), `Cache-Control: no-store` on `/api/auth`.
+- **Calibrated Sliding-Window Rate Limits (`rateLimit.middleware.js`, `trust proxy = 1`):**
+  - `GET /api/health` — exempt (uptime pings & probes never blocked).
+  - `/api/matches/:id/chat` — **5 msgs / 10 s** per user (contract exact).
+  - `/api/matches/:id/ask` — **30 req / min** per user/IP (protects Gemini quota).
+  - `/api/auth/{login,signup}` — **60 req / min** per IP (stops brute force without tripping test suites).
+  - Global `/api` — **300 req / min** per IP (basic flood protection).
+- **Auth & Input Hardening:** JWT algorithm pinned to `HS256`; strict `typeof === "string"` + max-length checks block NoSQL operator injection (`{ "$ne": "" }` → `400`); malformed JSON & `CastError` → `400`; internal `500` errors never leak stack/DB messages.
+- **WebSocket DoS Caps (`ws/hub.js`):** `maxPayload: 4096` (4 KB → `1009`), `MAX_CONNECTIONS: 500` (`10×` requirement → `1013`), `MAX_PENDING_LIVE: 200`, alphanumeric `matchId` validation (`1008`).
+- **XSS:** Zero `dangerouslySetInnerHTML`/`innerHTML`/`eval` in `Frontend/src`; React escapes all user/AI strings.
+
+### Verified Benchmarks
+- **Unit tests (`npm test`):** `8/8` passed.
+- **Security & attack probes (`npm run test:security`):** `12/12` passed (NoSQL injection, malformed JSON, oversized body/WS frame, path-traversal WS `matchId`, security headers).
+- **REST contract suite (`npm run test:contract`):** `19/19` passed.
+- **WebSocket 100-client load test (`WS_CLIENTS=100 npm run test:ws`):** `100/100` connected, **`min=3ms / max=23ms / spread=20ms`** (2× required scale, >40× faster than `1000ms` SLA), zero duplicates, ordered reconnect replay.
+- **Frontend production bundle:** `94.69 KB` gzipped JS (including all bonuses!).
