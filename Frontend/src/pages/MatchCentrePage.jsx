@@ -3,8 +3,10 @@ import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../lib/api.js";
 import { getBallLabel } from "../lib/cricket.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useBoot } from "../context/BootContext.jsx";
 import { useMatchSocket } from "../hooks/useMatchSocket.js";
 import { ScoreboardCard } from "../components/ScoreboardCard.jsx";
+import { MatchSwitchBanner } from "../components/MatchSwitchBanner.jsx";
 import { BallFeed } from "../components/BallFeed.jsx";
 import { ConnectionBadge } from "../components/ConnectionBadge.jsx";
 import { PredictionsPanel } from "../components/PredictionsPanel.jsx";
@@ -94,50 +96,50 @@ function ScorecardTable({ playerStats }) {
 
     if (!batting.length && !bowling.length) {
         return (
-            <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500">
+            <p className="rounded-lg border border-dashed border-kb-border bg-kb-surface/60 p-6 text-center text-xs text-kb-muted">
                 Scorecard stats will appear once deliveries are bowled.
             </p>
         );
     }
 
     return (
-        <div className="space-y-5">
-            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/70">
+        <div className="space-y-4">
+            <div className="overflow-x-auto rounded-lg border border-kb-border bg-kb-surface">
                 <table className="w-full text-left text-xs">
-                    <thead className="border-b border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-500">
+                    <thead className="border-b border-kb-border bg-kb-elevated/60 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
                         <tr>
-                            <th className="px-3 py-2.5">Batter</th>
+                            <th className="px-3.5 py-2.5">Batter</th>
                             <th className="px-2 py-2.5 text-right">R</th>
                             <th className="px-2 py-2.5 text-right">B</th>
                             <th className="px-2 py-2.5 text-right">4s</th>
                             <th className="px-2 py-2.5 text-right">6s</th>
-                            <th className="px-3 py-2.5 text-right">SR</th>
+                            <th className="px-3.5 py-2.5 text-right">SR</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/70">
+                    <tbody className="divide-y divide-kb-border">
                         {batting.map((b) => (
-                            <tr key={b.name} className="text-zinc-200">
-                                <td className="px-3 py-2">
-                                    <span className="font-medium">{b.name}</span>
+                            <tr key={b.name} className="text-kb-ink-soft hover:bg-kb-elevated/35">
+                                <td className="px-3.5 py-2.5">
+                                    <span className="font-semibold text-kb-ink">{b.name}</span>
                                     {b.isOut && (
-                                        <span className="ml-1.5 text-[10px] uppercase text-red-400">
+                                        <span className="ml-2 font-mono text-[10px] uppercase text-kb-cherry">
                                             {b.dismissal?.replace("_", " ")}
                                         </span>
                                     )}
                                 </td>
-                                <td className="px-2 py-2 text-right font-semibold tabular-nums text-white">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono font-bold text-kb-ink">
                                     {b.runs}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {b.balls}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {b.fours}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {b.sixes}
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-3.5 py-2.5 text-right font-mono text-kb-muted">
                                     {b.strikeRate}
                                 </td>
                             </tr>
@@ -146,33 +148,33 @@ function ScorecardTable({ playerStats }) {
                 </table>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/70">
+            <div className="overflow-x-auto rounded-lg border border-kb-border bg-kb-surface">
                 <table className="w-full text-left text-xs">
-                    <thead className="border-b border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-500">
+                    <thead className="border-b border-kb-border bg-kb-elevated/60 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
                         <tr>
-                            <th className="px-3 py-2.5">Bowler</th>
+                            <th className="px-3.5 py-2.5">Bowler</th>
                             <th className="px-2 py-2.5 text-right">O</th>
                             <th className="px-2 py-2.5 text-right">R</th>
                             <th className="px-2 py-2.5 text-right">W</th>
-                            <th className="px-3 py-2.5 text-right">Econ</th>
+                            <th className="px-3.5 py-2.5 text-right">Econ</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/70">
+                    <tbody className="divide-y divide-kb-border">
                         {bowling.map((bw) => (
-                            <tr key={bw.name} className="text-zinc-200">
-                                <td className="px-3 py-2 font-medium">
+                            <tr key={bw.name} className="text-kb-ink-soft hover:bg-kb-elevated/35">
+                                <td className="px-3.5 py-2.5 font-semibold text-kb-ink">
                                     {bw.name}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {bw.overs}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {bw.runsConceded}
                                 </td>
-                                <td className="px-2 py-2 text-right font-semibold tabular-nums text-white">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono font-bold text-kb-ink">
                                     {bw.wickets}
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-3.5 py-2.5 text-right font-mono text-kb-muted">
                                     {bw.economy.toFixed(2)}
                                 </td>
                             </tr>
@@ -188,7 +190,7 @@ const TABS = [
     { id: "feed", label: "Live Feed" },
     { id: "scorecard", label: "Scorecard" },
     { id: "chat", label: "Fan Chat" },
-    { id: "ask", label: "Ask AI" },
+    { id: "ask", label: "Ask Match" },
     { id: "predictions", label: "Predictions", mobileOnly: true },
     { id: "leaderboard", label: "Leaderboard", mobileOnly: true },
 ];
@@ -196,6 +198,7 @@ const TABS = [
 export function MatchCentrePage() {
     const { id } = useParams();
     const { user, isAuthenticated } = useAuth();
+    const { markAppReady } = useBoot();
 
     const [matchData, setMatchData] = useState(null);
     const [leaderboard, setLeaderboard] = useState([]);
@@ -209,6 +212,8 @@ export function MatchCentrePage() {
     const [isOfflineSnapshot, setIsOfflineSnapshot] = useState(false);
     const [snapshotSavedAt, setSnapshotSavedAt] = useState(null);
     const [wicketToast, setWicketToast] = useState(null);
+    const [celebration, setCelebration] = useState(null);
+    const [matchSwitch, setMatchSwitch] = useState(null);
     const [alertsEnabled, setAlertsEnabled] = useState(() => {
         try {
             return localStorage.getItem("krikbuzz:wicketAlerts") === "1";
@@ -220,6 +225,8 @@ export function MatchCentrePage() {
     const [simulating, setSimulating] = useState(false);
     const alertsRef = useRef(alertsEnabled);
     const toastTimerRef = useRef(null);
+    const celebrationTimerRef = useRef(null);
+    const switchTimerRef = useRef(null);
 
     useEffect(() => {
         alertsRef.current = alertsEnabled;
@@ -228,6 +235,8 @@ export function MatchCentrePage() {
     useEffect(() => {
         return () => {
             if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+            if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
+            if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current);
         };
     }, []);
 
@@ -303,6 +312,7 @@ export function MatchCentrePage() {
             })
             .finally(() => {
                 if (active) setLoading(false);
+                markAppReady();
             });
 
         apiFetch(`/api/matches/${id}/leaderboard`)
@@ -369,6 +379,25 @@ export function MatchCentrePage() {
         (event) => {
             if (event.type === "ball") {
                 setIsOfflineSnapshot(false);
+                if (!event.replay) {
+                    const celebType = event.isWicket
+                        ? "WICKET"
+                        : event.batterRuns === 6
+                          ? "SIX"
+                          : event.batterRuns === 4
+                            ? "FOUR"
+                            : null;
+                    if (celebType) {
+                        setCelebration({ type: celebType, seq: event.seq });
+                        if (celebrationTimerRef.current) {
+                            window.clearTimeout(celebrationTimerRef.current);
+                        }
+                        celebrationTimerRef.current = window.setTimeout(
+                            () => setCelebration(null),
+                            celebType === "WICKET" ? 2500 : 2100
+                        );
+                    }
+                }
                 if (
                     event.isWicket &&
                     !event.replay &&
@@ -573,6 +602,17 @@ export function MatchCentrePage() {
             }
 
             if (event.type === "match_cycle") {
+                setMatchSwitch({
+                    previousMatch: event.previousMatch || null,
+                    nextTitle: event.title || "Next match",
+                });
+                if (switchTimerRef.current) {
+                    window.clearTimeout(switchTimerRef.current);
+                }
+                switchTimerRef.current = window.setTimeout(
+                    () => setMatchSwitch(null),
+                    12000
+                );
                 setMatchData((prev) => {
                     if (!prev) return prev;
                     return {
@@ -583,6 +623,7 @@ export function MatchCentrePage() {
                             seriesName:
                                 event.seriesName || prev.match.seriesName,
                             teams: event.teams || prev.match.teams,
+                            toss: event.toss ?? null,
                             cycle: event.cycle,
                             currentInningsNumber: 1,
                             innings: event.innings ? [event.innings] : [],
@@ -659,33 +700,33 @@ export function MatchCentrePage() {
 
     if (loading) {
         return (
-            <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-4">
-                <div className="h-44 rounded-2xl border border-zinc-800 bg-zinc-900/70 animate-pulse" />
-                <div className="h-24 rounded-xl border border-zinc-800 bg-zinc-900/70 animate-pulse" />
-                <div className="h-24 rounded-xl border border-zinc-800 bg-zinc-900/70 animate-pulse" />
+            <main className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6">
+                <div className="h-48 animate-pulse rounded-lg border border-kb-border bg-kb-surface" />
+                <div className="h-24 animate-pulse rounded-lg border border-kb-border bg-kb-surface" />
+                <div className="h-24 animate-pulse rounded-lg border border-kb-border bg-kb-surface" />
             </main>
         );
     }
 
     if (error && !matchData) {
         return (
-            <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+            <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
                 <div
                     role="alert"
-                    className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-200"
+                    className="rounded-lg border border-kb-cherry/40 bg-kb-cherry-soft p-6 text-sm text-kb-cherry"
                 >
                     <p>{error}</p>
                     <div className="mt-4 flex gap-3">
                         <button
                             type="button"
                             onClick={loadMatch}
-                            className="rounded-lg bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500/30"
+                            className="rounded-md bg-kb-cherry px-3 py-1.5 text-xs font-bold text-white"
                         >
                             Retry
                         </button>
                         <Link
                             to="/"
-                            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:text-white"
+                            className="rounded-md border border-kb-border bg-kb-surface px-3 py-1.5 text-xs text-kb-ink"
                         >
                             Back to matches
                         </Link>
@@ -702,25 +743,25 @@ export function MatchCentrePage() {
     const visibleTotalPoints = isAuthenticated ? totalPoints : 0;
 
     return (
-        <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
+        <main className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
                     to="/"
-                    className="text-xs font-medium text-zinc-400 hover:text-white"
+                    className="font-mono text-[11px] font-medium uppercase tracking-wider text-kb-muted transition hover:text-kb-ink"
                 >
                     ← All matches
                 </Link>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {isLive && (
                         <button
                             type="button"
                             onClick={toggleWicketAlerts}
                             aria-pressed={alertsEnabled}
-                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                            className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                                 alertsEnabled
-                                    ? "border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25"
-                                    : "border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:text-white"
+                                    ? "border-kb-cherry/50 bg-kb-cherry-soft text-kb-cherry"
+                                    : "border-kb-border bg-kb-surface text-kb-muted hover:border-kb-border-strong hover:text-kb-ink"
                             }`}
                         >
                             {alertsEnabled ? "Wicket Alerts ON" : "Wicket Alerts"}
@@ -729,7 +770,7 @@ export function MatchCentrePage() {
                     <button
                         type="button"
                         onClick={loadMatch}
-                        className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:text-white"
+                        className="rounded-md border border-kb-border bg-kb-surface px-2.5 py-1.5 text-xs font-semibold text-kb-ink-soft transition hover:border-kb-border-strong hover:text-kb-ink"
                     >
                         Refresh
                     </button>
@@ -738,18 +779,23 @@ export function MatchCentrePage() {
                             type="button"
                             onClick={handleSimulate}
                             disabled={simulating}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                            className="rounded-md bg-kb-turf px-3 py-1.5 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong disabled:opacity-50"
                         >
-                            {simulating ? "Bowling..." : "Next Ball (Admin)"}
+                            {simulating ? "Bowling..." : "Next Ball"}
                         </button>
                     )}
                 </div>
             </div>
 
+            <MatchSwitchBanner
+                transition={matchSwitch}
+                onDismiss={() => setMatchSwitch(null)}
+            />
+
             {isOfflineSnapshot && (
                 <div
                     role="status"
-                    className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+                    className="rounded-md border border-kb-amber/40 bg-kb-amber-soft px-4 py-2.5 text-xs text-kb-ink"
                 >
                     <strong>Offline snapshot:</strong> showing last synced scorecard
                     {snapshotSavedAt
@@ -766,14 +812,14 @@ export function MatchCentrePage() {
                 <div
                     role="alert"
                     aria-live="assertive"
-                    className="fixed bottom-4 right-4 z-50 max-w-xs rounded-2xl border border-red-500/50 bg-zinc-950/95 p-4 shadow-2xl"
+                    className="kb-banner-in fixed bottom-4 right-4 z-50 max-w-xs rounded-lg border border-kb-cherry bg-kb-surface p-4 shadow-xl"
                 >
                     <div className="flex items-start justify-between gap-3">
                         <div>
-                            <p className="text-xs font-extrabold uppercase tracking-wide text-red-400">
+                            <p className="font-display text-base font-extrabold uppercase tracking-wide text-kb-cherry">
                                 {wicketToast.title}
                             </p>
-                            <p className="mt-1 text-xs text-zinc-200">
+                            <p className="mt-0.5 text-xs text-kb-ink-soft">
                                 {wicketToast.body}
                             </p>
                         </div>
@@ -781,9 +827,9 @@ export function MatchCentrePage() {
                             type="button"
                             onClick={() => setWicketToast(null)}
                             aria-label="Dismiss wicket alert"
-                            className="text-xs text-zinc-500 hover:text-white"
+                            className="font-mono text-xs text-kb-muted hover:text-kb-ink"
                         >
-                            ✕
+                            Close
                         </button>
                     </div>
                 </div>
@@ -792,7 +838,7 @@ export function MatchCentrePage() {
             {error && (
                 <div
                     role="alert"
-                    className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200"
+                    className="rounded-md border border-kb-cherry/40 bg-kb-cherry-soft px-4 py-2.5 text-xs text-kb-cherry"
                 >
                     {error}
                 </div>
@@ -804,6 +850,7 @@ export function MatchCentrePage() {
                 inningsList={matchData.innings || []}
                 playerStats={playerStats}
                 currentOver={currentOver}
+                celebration={celebration}
                 connectionBadge={
                     isLive ? (
                         <ConnectionBadge state={connectionState} />
@@ -813,7 +860,7 @@ export function MatchCentrePage() {
 
             <InningsSummaryCard summaries={matchData.innings || []} />
 
-            {/* Main content tabs with arrow-key navigation & proper ARIA tabpanel linkage */}
+            {/* Editorial underline tab bar with keyboard arrow navigation */}
             <div
                 role="tablist"
                 aria-label="Match views"
@@ -825,7 +872,7 @@ export function MatchCentrePage() {
                     const nextIdx = (idx + delta + TABS.length) % TABS.length;
                     setActiveTab(TABS[nextIdx].id);
                 }}
-                className="flex flex-wrap gap-2 border-b border-zinc-800 pb-2"
+                className="flex gap-1 overflow-x-auto border-b border-kb-border"
             >
                 {TABS.map((tab) => (
                     <button
@@ -839,10 +886,10 @@ export function MatchCentrePage() {
                         onClick={() => setActiveTab(tab.id)}
                         className={`${
                             tab.mobileOnly ? "lg:hidden" : ""
-                        } rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                        } shrink-0 border-b-2 px-3.5 py-2.5 text-xs font-semibold transition ${
                             activeTab === tab.id
-                                ? "bg-emerald-600 text-white"
-                                : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                                ? "border-kb-turf text-kb-ink"
+                                : "border-transparent text-kb-muted hover:text-kb-ink"
                         }`}
                     >
                         {tab.label}

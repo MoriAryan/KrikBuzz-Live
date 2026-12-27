@@ -12,23 +12,50 @@ export function getBallLabel(ball) {
     return String(ball.batterRuns ?? 0);
 }
 
+export function getBallTooltip(ball) {
+    if (ball.isWicket) return "Wicket";
+    if (ball.extraType === "WIDE") return "Wide ball (+1 extra, re-bowled)";
+    if (ball.extraType === "NO_BALL") return "No ball (+1 extra, free hit next)";
+    if (ball.extraType === "BYE") return `Bye (${ball.extraRuns || 1})`;
+    if (ball.extraType === "LEG_BYE") return `Leg bye (${ball.extraRuns || 1})`;
+    const runs = ball.batterRuns ?? 0;
+    if (runs === 6) return "Six runs";
+    if (runs === 4) return "Four runs";
+    if (runs === 0) return "Dot ball";
+    return `${runs} run${runs === 1 ? "" : "s"}`;
+}
+
 export function getBallBadgeClass(ball) {
     if (ball.isWicket) {
-        return "bg-red-500/20 text-red-300 border-red-500/40";
+        return "bg-kb-cherry text-white border-kb-cherry";
     }
     if (ball.batterRuns === 6) {
-        return "bg-purple-500/20 text-purple-200 border-purple-500/40";
+        return "bg-kb-turf text-kb-turf-ink border-kb-turf";
     }
     if (ball.batterRuns === 4) {
-        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+        return "bg-kb-amber-soft text-kb-amber border-kb-amber";
     }
     if (ball.extraType && ball.extraType !== "NONE") {
-        return "bg-amber-500/20 text-amber-200 border-amber-500/40";
+        return "bg-kb-amber-soft text-kb-amber border-dashed border-kb-amber/70";
     }
     if ((ball.totalRuns ?? 0) === 0) {
-        return "bg-zinc-800 text-zinc-400 border-zinc-700";
+        return "bg-kb-elevated text-kb-muted border-kb-border";
     }
-    return "bg-zinc-800 text-zinc-100 border-zinc-600";
+    return "bg-kb-elevated text-kb-ink border-kb-border-strong";
+}
+
+export function formatTossText(match, firstInnings = null) {
+    if (match?.toss?.winner) {
+        const decision =
+            String(match.toss.decision || "BAT").toUpperCase() === "BOWL"
+                ? "bowl"
+                : "bat";
+        return `${match.toss.winner} won the toss and elected to ${decision}`;
+    }
+    if (firstInnings?.battingTeam) {
+        return `${firstInnings.battingTeam} batted first`;
+    }
+    return null;
 }
 
 export function formatScheduledTime(isoString) {

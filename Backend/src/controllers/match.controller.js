@@ -35,6 +35,7 @@ function serializeMatch(match, inningsList = []) {
         scheduledAt: match.scheduledAt,
         startedAt: match.startedAt,
         completedAt: match.completedAt,
+        toss: match.toss?.winner ? match.toss : null,
         winner: match.winner,
         resultDescription: match.resultDescription,
     };
