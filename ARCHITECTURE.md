@@ -71,22 +71,24 @@ The required API hits `/api/matches/demo/balls?since=...` and `/ws?matchId=demo`
 ## 3. Critical Engineering Flows
 
 ### A. Ordered WebSocket Reconnect Replay (Zero Gaps, Zero Out-of-Order Balls)
-**Problem:** If a client disconnects at `seq=25` and reconnects while ball `30` fires mid-replay, a naive server broadcasts `30` *before* DB replay finishes (`26, 27, 30, 28, 29`).
+**Problem:** If a client disconnects at `seq=25` and reconnects while ball `30` fires mid-replay, a naive server broadcasts `30` *before* DB replay finishes (`26, 27, 30, 28, 29`). Similarly, 50 simultaneous fresh viewers sending `since=0` can slam MongoDB if the RAM buffer is too small.
 
 **Solution (`Backend/src/ws/hub.js`):**
-1. Register every connecting socket immediately in `isReplaying = true` with a per-socket `pendingLive = []` queue.
-2. **Fast path:** serve `seq > since` from a **300-ball in-memory ring buffer** (warmed from MongoDB on server boot). Fall back to MongoDB only if `since` is older than the buffer.
-3. Any live ball emitted during replay appends to `client.pendingLive` instead of overtaking replay.
-4. Drain `client.pendingLive` skipping any ball with `seq <= client.lastSentSeq`.
-5. Flip `isReplaying = false` to stream directly (pre-serializing JSON **once** per broadcast across all clients).
+1. Register every connecting socket immediately in `isReplaying = true` with a per-socket `pendingLive = []` queue and enforce `MAX_WS_PER_IP = 120` (within `MAX_WS_CONNECTIONS = 500`).
+2. **Fast path:** serve `seq > since` **and** `since=0` from a **1,500-ball pre-serialized RAM ring buffer** (warmed from MongoDB on boot, kept updated when async commentary finishes). Send replay in yielding batches of 50 frames (`setImmediate`) with a `512 KB` backpressure guard.
+3. **Cache miss:** share **one** in-flight MongoDB query across concurrent sockets (singleflight) and emit `{ type: "history_pruned", earliestSeq }` if the client's cursor predates retained cycles.
+4. Any live ball emitted during replay appends to `client.pendingLive` (capped at `250`; forces clean reconnect instead of silent drop).
+5. Drain `client.pendingLive` skipping any ball with `seq <= client.lastSentSeq`, then flip `isReplaying = false`.
 6. On the client (`useMatchSocket.js`), `lastSeqRef` provides a second deduplication layer alongside exponential-backoff reconnect.
 
-*Result:* 50-client load test passes with **`0ms–2ms` WS fan-out spread** and zero out-of-order deliveries.
-
-### B. Looping Demo Match & Atlas M0 Storage Protection
+### B. Rotating Demo Match & Atlas M0 Storage Protection
 - 1 ball every 3 s = **~28,800 balls/day** (~1.15M balls over 40 days → would exceed Atlas M0's **512 MB** cap).
-- When innings 2 finishes, `simulator.service.js` increments `cycle`, creates fresh `Innings` documents, **never resets `Match.lastSeq`**, and prunes `Delivery` & `Innings` older than `CYCLES_TO_KEEP` (3 cycles).
-- A per-match **serialized promise queue** prevents collisions between the 3-second auto-loop and manual admin `POST /api/matches/:id/simulate` calls.
+- When innings 2 finishes, `simulator.service.js`:
+  1. Archives a lightweight `COMPLETED` match (`archive-c<cycle>`) with both innings scores & AI summaries (keeps newest **4** archived matches — no duplicated balls).
+  2. Rotates `_id: "demo"` through a 4-match schedule (`IND vs AUS → ENG vs NZ → SA vs PAK → IND vs SA`) and updates the `"up-next"` fixture dynamically — **never resetting `Match.lastSeq`**.
+  3. Prunes `Delivery` & `Innings` older than `CYCLES_TO_KEEP` (**3 cycles**).
+  4. Uses idempotent `findOrCreateInnings` (`$setOnInsert` + `11000` retry) and boot-time `reconcileMatchCursor` so restarts never stall.
+- A per-match **serialized promise queue** + `demoTickInFlight` guard prevent collisions or unbounded tick pile-ups. Free-hit rule after `NO_BALL` allows only `RUN_OUT` dismissals.
 
 ### C. Predictions, Locking & Scoring
 - Over-start lock checks both `overNumber < currentOverNumber` **and** `Delivery.exists({ innings, overNumber })` (so even a wide bowled on ball 1 locks the over immediately).

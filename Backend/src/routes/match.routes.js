@@ -6,6 +6,7 @@ import {
     simulateBall,
 } from "../controllers/match.controller.js";
 import { requireRole, verifyJWT } from "../middlewares/auth.middleware.js";
+import { simulateRateLimit } from "../middlewares/rateLimit.middleware.js";
 import { USER_ROLES } from "../constants.js";
 
 const router = Router();
@@ -15,6 +16,11 @@ router.route("/:id").get(getMatchById);
 router.route("/:id/balls").get(getMatchBalls);
 router
     .route("/:id/simulate")
-    .post(verifyJWT, requireRole(USER_ROLES.ADMIN), simulateBall);
+    .post(
+        verifyJWT,
+        requireRole(USER_ROLES.ADMIN),
+        simulateRateLimit,
+        simulateBall
+    );
 
 export default router;

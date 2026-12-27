@@ -13,6 +13,7 @@ import {
     answerFromFactsFallback,
     buildInningsSummaryFallback,
     checkModerationFallback,
+    generateBallCommentary,
 } from "../services/ai.service.js";
 import { createSlidingWindowLimiter } from "../middlewares/rateLimit.middleware.js";
 
@@ -92,7 +93,7 @@ test("prediction bucket boundaries & 10/3/0 scoring", () => {
     assert.equal(calculatePredictionPoints("11+", "0-5"), 0);
 });
 
-test("moderation pre-filter blocks abuse while allowing cricket banter", () => {
+test("moderation pre-filter blocks obfuscated abuse while allowing cricket banter", () => {
     assert.equal(
         checkModerationFallback("What a killer yorker! Class bowling!").allowed,
         true
@@ -106,25 +107,45 @@ test("moderation pre-filter blocks abuse while allowing cricket banter", () => {
         false
     );
     assert.equal(
-        checkModerationFallback("chutiya umpiring").allowed,
+        checkModerationFallback("f u c k this umpire").allowed,
+        false
+    );
+    assert.equal(
+        checkModerationFallback("fuuuuuck").allowed,
+        false
+    );
+    assert.equal(
+        checkModerationFallback("what a b1tch").allowed,
+        false
+    );
+    assert.equal(
+        checkModerationFallback("chutiye umpiring").allowed,
         false
     );
     assert.equal(checkModerationFallback("go die loser").allowed, false);
 });
 
-test("Ask the Match fallback stays grounded and refuses off-topic questions", () => {
+test("Ask the Match fallback answers player, 1st innings, last over & refuses future", () => {
     const facts = {
         match: { id: "demo", title: "India vs Australia", status: "LIVE" },
         currentInnings: {
-            inningsNumber: 1,
-            battingTeam: "India",
-            bowlingTeam: "Australia",
+            inningsNumber: 2,
+            battingTeam: "Australia",
+            bowlingTeam: "India",
             runs: 78,
             wickets: 2,
             overs: "8.3",
             runRate: 9.18,
-            target: null,
+            target: 185,
+            runsNeeded: 107,
+            requiredRunRate: 9.3,
             extras: { wides: 2, noBalls: 1, byes: 0, legByes: 1, total: 4 },
+        },
+        firstInnings: {
+            battingTeam: "India",
+            runs: 184,
+            wickets: 6,
+            overs: "20.0",
         },
         topScorer: {
             name: "V. Kohli",
@@ -141,6 +162,36 @@ test("Ask the Match fallback stays grounded and refuses off-topic questions", ()
             overs: "2.3",
             economy: 7.2,
         },
+        batting: [
+            {
+                name: "V. Kohli",
+                runs: 42,
+                balls: 25,
+                fours: 5,
+                sixes: 2,
+                strikeRate: 168.0,
+                isOut: false,
+            },
+            {
+                name: "R. Sharma",
+                runs: 28,
+                balls: 16,
+                fours: 3,
+                sixes: 1,
+                strikeRate: 175.0,
+                isOut: true,
+                dismissal: "CAUGHT",
+            },
+        ],
+        bowling: [
+            {
+                name: "M. Starc",
+                wickets: 2,
+                runsConceded: 18,
+                overs: "2.3",
+                economy: 7.2,
+            },
+        ],
         boundaries: { fours: 8, sixes: 3 },
         lastOver: {
             overNumber: 8,
@@ -155,6 +206,33 @@ test("Ask the Match fallback stays grounded and refuses off-topic questions", ()
     assert.match(top, /V\. Kohli/);
     assert.match(top, /42/);
 
+    const kohliRuns = answerFromFactsFallback(
+        "How many runs has V. Kohli scored?",
+        facts
+    );
+    assert.match(kohliRuns, /V\. Kohli.*42/);
+
+    const sharmaSixes = answerFromFactsFallback(
+        "How many sixes has Sharma hit?",
+        facts
+    );
+    assert.match(sharmaSixes, /R\. Sharma.*1 six/);
+
+    const starcFigures = answerFromFactsFallback(
+        "What are Starc's bowling figures?",
+        facts
+    );
+    assert.match(starcFigures, /M\. Starc.*2\/18/);
+
+    const firstInn = answerFromFactsFallback("First innings score?", facts);
+    assert.match(firstInn, /184\/6/);
+
+    const lastOver = answerFromFactsFallback(
+        "How many runs were scored in the last completed over?",
+        facts
+    );
+    assert.match(lastOver, /Over 8.*11/);
+
     const greeting = answerFromFactsFallback("Hey what's up", facts);
     assert.match(greeting, /KrikBuzz Ask AI/i);
 
@@ -163,6 +241,53 @@ test("Ask the Match fallback stays grounded and refuses off-topic questions", ()
         facts
     );
     assert.match(refusal, /only answer|doesn't contain/i);
+
+    const futureRefusal = answerFromFactsFallback(
+        "What will the final score be next week?",
+        facts
+    );
+    assert.match(futureRefusal, /only answer|doesn't contain/i);
+});
+
+test("ball commentary always reflects the current ball's over and score", async () => {
+    const ball1 = await generateBallCommentary(
+        {
+            over: 1,
+            ballInOver: 2,
+            batter: "V. Kohli",
+            bowler: "M. Starc",
+            batterRuns: 4,
+            extraType: "NONE",
+            extraRuns: 0,
+            totalRuns: 4,
+            isLegalDelivery: true,
+            isWicket: false,
+            wicketType: null,
+            score: { runs: 8, wickets: 0, overs: "0.2" },
+        },
+        { viewerCount: 0 }
+    );
+    const ball2 = await generateBallCommentary(
+        {
+            over: 15,
+            ballInOver: 4,
+            batter: "V. Kohli",
+            bowler: "M. Starc",
+            batterRuns: 4,
+            extraType: "NONE",
+            extraRuns: 0,
+            totalRuns: 4,
+            isLegalDelivery: true,
+            isWicket: false,
+            wicketType: null,
+            score: { runs: 142, wickets: 3, overs: "14.4" },
+        },
+        { viewerCount: 0 }
+    );
+
+    assert.match(ball1.commentary, /8\/0/);
+    assert.match(ball2.commentary, /142\/3/);
+    assert.doesNotMatch(ball2.commentary, /8\/0/);
 });
 
 test("sliding window rate limiter allows 5 and blocks 6th with 429", () => {

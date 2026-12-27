@@ -1,6 +1,7 @@
 export function ScoreboardCard({
     match,
     currentInnings,
+    inningsList,
     playerStats,
     currentOver,
     connectionBadge,
@@ -25,7 +26,8 @@ export function ScoreboardCard({
         ? bowlingMap.get(currentInnings.currentBowler)
         : null;
 
-    const firstInnings = match.innings?.find((inn) => inn.inningsNumber === 1);
+    const canonicalInnings = inningsList?.length ? inningsList : match.innings || [];
+    const firstInnings = canonicalInnings.find((inn) => inn.inningsNumber === 1);
 
     return (
         <section

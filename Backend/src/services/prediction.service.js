@@ -136,6 +136,44 @@ export async function settleOverPredictions(matchId, inningsId, overNumber) {
     };
 }
 
+// Voids LOCKED predictions for overs that will never be bowled (e.g. all-out or chase finished early)
+export async function voidUnplayedOverPredictions(inningsId, lastPlayedOver) {
+    const res = await Prediction.updateMany(
+        {
+            innings: inningsId,
+            overNumber: { $gt: lastPlayedOver },
+            status: "LOCKED",
+        },
+        {
+            $set: {
+                status: "VOID",
+                points: 0,
+            },
+        }
+    );
+    return res.modifiedCount || 0;
+}
+
+// Computes exact all-time user points for a match (never limited to the latest 50 rows)
+export async function getUserTotalPoints(matchId, userId) {
+    const rows = await Prediction.aggregate([
+        {
+            $match: {
+                match: matchId,
+                user: userId,
+                status: "SETTLED",
+            },
+        },
+        {
+            $group: {
+                _id: null,
+                totalPoints: { $sum: "$points" },
+            },
+        },
+    ]);
+    return rows[0]?.totalPoints || 0;
+}
+
 export function formatPrediction(pred) {
     return {
         _id: pred._id,

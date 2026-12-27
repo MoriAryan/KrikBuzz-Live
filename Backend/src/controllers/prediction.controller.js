@@ -12,6 +12,7 @@ import { Prediction } from "../models/prediction.model.js";
 import {
     formatPrediction,
     getLeaderboardData,
+    getUserTotalPoints,
 } from "../services/prediction.service.js";
 
 const createPrediction = asyncHandler(async (req, res) => {
@@ -132,17 +133,16 @@ const getMyPredictions = asyncHandler(async (req, res) => {
         throw new ApiError(404, `Match "${matchId}" not found`);
     }
 
-    const predictions = await Prediction.find({
-        match: matchId,
-        user: req.user._id,
-    })
-        .sort({ createdAt: -1 })
-        .limit(50)
-        .lean();
-
-    const totalPoints = predictions
-        .filter((p) => p.status === "SETTLED")
-        .reduce((sum, p) => sum + (Number(p.points) || 0), 0);
+    const [predictions, totalPoints] = await Promise.all([
+        Prediction.find({
+            match: matchId,
+            user: req.user._id,
+        })
+            .sort({ createdAt: -1 })
+            .limit(50)
+            .lean(),
+        getUserTotalPoints(matchId, req.user._id),
+    ]);
 
     return res.status(200).json({
         predictions: predictions.map(formatPrediction),

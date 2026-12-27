@@ -17,11 +17,14 @@ export function AuthProvider({ children }) {
                 if (!active) return;
                 setUser(data.user);
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!active) return;
-                localStorage.removeItem("token");
-                setToken(null);
-                setUser(null);
+                // Only clear stored credentials on a confirmed 401 — never wipe session on offline/network errors
+                if (err?.status === 401) {
+                    localStorage.removeItem("token");
+                    setToken(null);
+                    setUser(null);
+                }
             })
             .finally(() => {
                 if (active) setLoading(false);

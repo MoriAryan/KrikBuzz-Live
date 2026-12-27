@@ -3,6 +3,7 @@ import http from "http";
 import connectDB from "./db/index.js";
 import { app } from "./app.js";
 import {
+    reconcileMatchCursor,
     registerSimulatorHooks,
     startDemoLoop,
     stopDemoLoop,
@@ -11,11 +12,16 @@ import {
     broadcast,
     broadcastBall,
     closeWebSocketHub,
+    getRoomClientCount,
     initWebSocketHub,
+    updateBufferedCommentary,
     warmMatchBuffer,
 } from "./ws/hub.js";
 import { formatInningsSummary } from "./utils/ballFormatter.js";
-import { settleOverPredictions } from "./services/prediction.service.js";
+import {
+    settleOverPredictions,
+    voidUnplayedOverPredictions,
+} from "./services/prediction.service.js";
 import {
     generateBallCommentary,
     generateInningsSummary,
@@ -41,10 +47,12 @@ connectDB()
                     formatInningsSummary(innings, match?.oversPerInnings || 20)
                 );
 
-                // 2. Fire-and-forget async commentary enrichment
+                // 2. Fire-and-forget async commentary enrichment (only hits Gemini when viewers are watching)
                 void (async () => {
                     try {
-                        const result = await generateBallCommentary(ball);
+                        const result = await generateBallCommentary(ball, {
+                            viewerCount: getRoomClientCount(matchId),
+                        });
                         if (
                             !result?.commentary ||
                             result.status === "FALLBACK"
@@ -57,6 +65,12 @@ connectDB()
                                 commentaryStatus: result.status,
                             },
                         });
+                        updateBufferedCommentary?.(
+                            matchId,
+                            ball.seq,
+                            result.commentary,
+                            result.status
+                        );
                         broadcast(matchId, {
                             type: "commentary",
                             matchId,
@@ -72,12 +86,21 @@ connectDB()
                     }
                 })();
             },
-            onOverEnd: async ({ matchId, cycle, innings, overNumber }) => {
+            onOverEnd: async ({
+                matchId,
+                cycle,
+                innings,
+                overNumber,
+                inningsEnded,
+            }) => {
                 const settled = await settleOverPredictions(
                     matchId,
                     innings._id,
                     overNumber
                 );
+                if (inningsEnded) {
+                    await voidUnplayedOverPredictions(innings._id, overNumber);
+                }
                 broadcast(matchId, {
                     type: "leaderboard",
                     matchId,
@@ -124,6 +147,9 @@ connectDB()
                     type: "match_cycle",
                     matchId,
                     cycle,
+                    title: match?.title,
+                    seriesName: match?.seriesName,
+                    teams: match?.teams,
                     innings: formatInningsSummary(
                         innings,
                         match?.oversPerInnings || 20
@@ -134,6 +160,7 @@ connectDB()
 
         server.listen(port, async () => {
             console.log(`Server is running at port ${port}`);
+            await reconcileMatchCursor("demo");
             await warmMatchBuffer("demo");
             await startDemoLoop();
         });

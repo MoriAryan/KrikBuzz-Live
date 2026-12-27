@@ -80,27 +80,48 @@ const getMatchById = asyncHandler(async (req, res) => {
         throw new ApiError(404, `Match "${matchId}" not found`);
     }
 
-    // 2. load current-cycle innings and its deliveries
-    const inningsDocs = await Innings.find({
-        match: match._id,
-        cycle: match.cycle,
-    })
-        .sort({ inningsNumber: 1 })
-        .lean();
+    // 2. Load current-cycle innings and deliveries (retry once if read landed mid-write)
+    async function loadCoherentState() {
+        const innDocs = await Innings.find({
+            match: match._id,
+            cycle: match.cycle,
+        })
+            .sort({ inningsNumber: 1 })
+            .lean();
 
-    const currentInningsDoc =
-        inningsDocs.find(
-            (inn) => inn.inningsNumber === match.currentInningsNumber
-        ) || inningsDocs[inningsDocs.length - 1];
+        const currentInn =
+            innDocs.find(
+                (inn) => inn.inningsNumber === match.currentInningsNumber
+            ) || innDocs[innDocs.length - 1];
 
-    const inningsDeliveries = currentInningsDoc
-        ? await Delivery.find({
-              match: match._id,
-              innings: currentInningsDoc._id,
-          })
-              .sort({ seq: 1 })
-              .lean()
-        : [];
+        const deliveries = currentInn
+            ? await Delivery.find({
+                  match: match._id,
+                  innings: currentInn._id,
+              })
+                  .sort({ seq: 1 })
+                  .lean()
+            : [];
+
+        return { innDocs, currentInn, deliveries };
+    }
+
+    let { innDocs: inningsDocs, currentInn: currentInningsDoc, deliveries: inningsDeliveries } =
+        await loadCoherentState();
+
+    const latestDelivery = inningsDeliveries[inningsDeliveries.length - 1];
+    if (
+        currentInningsDoc &&
+        latestDelivery &&
+        latestDelivery.scoreSnapshot?.legalBalls !== currentInningsDoc.legalBalls
+    ) {
+        await new Promise((r) => setTimeout(r, 80));
+        ({
+            innDocs: inningsDocs,
+            currentInn: currentInningsDoc,
+            deliveries: inningsDeliveries,
+        } = await loadCoherentState());
+    }
 
     // 3. compute player stats & current over chips from persisted deliveries
     const playerStats = computePlayerStats(inningsDeliveries);
@@ -142,11 +163,13 @@ const getMatchBalls = asyncHandler(async (req, res) => {
     if (!matchId || matchId.length > 64) {
         throw new ApiError(400, "Invalid match ID");
     }
-    const rawSince = req.query.since ?? "0";
-    const since = Number.parseInt(rawSince, 10);
-
-    if (Number.isNaN(since) || since < 0) {
+    const rawSince = req.query.since === undefined ? "0" : String(req.query.since).trim();
+    if (!/^\d+$/.test(rawSince)) {
         throw new ApiError(400, "Query param 'since' must be a non-negative integer");
+    }
+    const since = Number(rawSince);
+    if (!Number.isSafeInteger(since) || since < 0) {
+        throw new ApiError(400, "Query param 'since' must be a non-negative safe integer");
     }
 
     const matchExists = await Match.exists({ _id: matchId });
@@ -173,9 +196,19 @@ const simulateBall = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Invalid match ID");
     }
 
-    const matchExists = await Match.exists({ _id: matchId });
-    if (!matchExists) {
+    const match = await Match.findById(matchId)
+        .select("simulation oversPerInnings")
+        .lean();
+    if (!match) {
         throw new ApiError(404, `Match "${matchId}" not found`);
+    }
+
+    // Prevent public demo admin from turning static upcoming/archived fixtures LIVE
+    if (!match.simulation?.enabled) {
+        throw new ApiError(
+            403,
+            `Simulation is disabled for match "${matchId}"`
+        );
     }
 
     const { ball, innings } = await generateNextBall(matchId);
@@ -183,7 +216,7 @@ const simulateBall = asyncHandler(async (req, res) => {
     return res.status(200).json({
         ball,
         score: ball.score,
-        innings: formatInningsSummary(innings),
+        innings: formatInningsSummary(innings, match.oversPerInnings),
     });
 });
 

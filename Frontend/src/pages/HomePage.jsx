@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiFetch } from "../lib/api.js";
 import { formatScheduledTime } from "../lib/cricket.js";
+import { useMatchSocket } from "../hooks/useMatchSocket.js";
 
-function MatchCard({ match }) {
+const HOME_CACHE_KEY = "krikbuzz:homeMatches";
+
+function MatchCard({ match, connectionState }) {
     const isLive = match.status === "LIVE";
     const isCompleted = match.status === "COMPLETED";
     const inn1 = match.innings?.find((i) => i.inningsNumber === 1);
@@ -23,20 +26,27 @@ function MatchCard({ match }) {
                 <span className="text-xs text-zinc-400">
                     {match.seriesName} · {match.format}
                 </span>
-                <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                        isLive
-                            ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                            : isCompleted
-                              ? "bg-zinc-800 text-zinc-300"
-                              : "bg-sky-500/15 text-sky-300"
-                    }`}
-                >
-                    {isLive && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <div className="flex items-center gap-2">
+                    {isLive && connectionState === "live" && (
+                        <span className="text-[10px] text-emerald-400/80 hidden sm:inline">
+                            Live sync
+                        </span>
                     )}
-                    {match.status}
-                </span>
+                    <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                            isLive
+                                ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                : isCompleted
+                                  ? "bg-zinc-800 text-zinc-300"
+                                  : "bg-sky-500/15 text-sky-300"
+                        }`}
+                    >
+                        {isLive && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        )}
+                        {match.status}
+                    </span>
+                </div>
             </div>
 
             {isLive && current ? (
@@ -49,11 +59,15 @@ function MatchCard({ match }) {
                         </h2>
                         <p className="mt-1 text-xs text-zinc-400">
                             {current.battingTeam} batting · CRR{" "}
-                            {current.runRate.toFixed(2)}
+                            {Number(current.runRate || 0).toFixed(2)}
+                            {current.target ? ` · Target ${current.target}` : ""}
                         </p>
                     </div>
                     <div className="flex items-baseline gap-2.5">
-                        <span className="text-3xl font-extrabold tabular-nums text-white sm:text-4xl">
+                        <span
+                            aria-live="polite"
+                            className="text-3xl font-extrabold tabular-nums text-white sm:text-4xl"
+                        >
                             {current.runs}/{current.wickets}
                         </span>
                         <span className="text-sm tabular-nums text-zinc-400">
@@ -68,7 +82,9 @@ function MatchCard({ match }) {
                             {match.teams.teamA.name}
                         </span>
                         <span className="tabular-nums text-zinc-300">
-                            {inn1 ? `${inn1.runs}/${inn1.wickets} (${inn1.overs})` : "—"}
+                            {inn1
+                                ? `${inn1.runs}/${inn1.wickets} (${inn1.overs})`
+                                : "—"}
                         </span>
                     </div>
                     <div className="flex items-center justify-between text-sm">
@@ -76,7 +92,9 @@ function MatchCard({ match }) {
                             {match.teams.teamB.name}
                         </span>
                         <span className="tabular-nums text-zinc-300">
-                            {inn2 ? `${inn2.runs}/${inn2.wickets} (${inn2.overs})` : "—"}
+                            {inn2
+                                ? `${inn2.runs}/${inn2.wickets} (${inn2.overs})`
+                                : "—"}
                         </span>
                     </div>
                     {match.resultDescription && (
@@ -91,7 +109,9 @@ function MatchCard({ match }) {
                         {match.teams.teamA.name} vs {match.teams.teamB.name}
                     </h3>
                     <p className="mt-1 text-xs text-zinc-400">
-                        Scheduled · {formatScheduledTime(match.scheduledAt)}
+                        {match.scheduledAt
+                            ? `Scheduled · ${formatScheduledTime(match.scheduledAt)}`
+                            : "Up next after current live match"}
                     </p>
                 </div>
             )}
@@ -107,21 +127,39 @@ export function HomePage() {
     const [matches, setMatches] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [isOfflineCache, setIsOfflineCache] = useState(false);
 
-    function fetchMatches() {
-        setLoading(true);
+    const fetchMatches = useCallback(async () => {
         setError("");
-        apiFetch("/api/matches")
-            .then((data) => {
-                setMatches(data.matches || []);
-            })
-            .catch((err) => {
-                setError(err.message || "Failed to load matches");
-            })
-            .finally(() => {
-                setLoading(false);
-            });
-    }
+        try {
+            const data = await apiFetch("/api/matches");
+            const list = data.matches || [];
+            setMatches(list);
+            setIsOfflineCache(false);
+            try {
+                localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(list));
+            } catch {
+                // ignore storage quota
+            }
+        } catch (err) {
+            try {
+                const cached = localStorage.getItem(HOME_CACHE_KEY);
+                if (cached) {
+                    const list = JSON.parse(cached);
+                    if (Array.isArray(list) && list.length > 0) {
+                        setMatches(list);
+                        setIsOfflineCache(true);
+                        return;
+                    }
+                }
+            } catch {
+                // fall through
+            }
+            setError(err.message || "Failed to load matches");
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
         let active = true;
@@ -129,10 +167,30 @@ export function HomePage() {
         apiFetch("/api/matches")
             .then((data) => {
                 if (!active) return;
-                setMatches(data.matches || []);
+                const list = data.matches || [];
+                setMatches(list);
+                setIsOfflineCache(false);
+                try {
+                    localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(list));
+                } catch {
+                    // ignore storage quota
+                }
             })
             .catch((err) => {
                 if (!active) return;
+                try {
+                    const cached = localStorage.getItem(HOME_CACHE_KEY);
+                    if (cached) {
+                        const list = JSON.parse(cached);
+                        if (Array.isArray(list) && list.length > 0) {
+                            setMatches(list);
+                            setIsOfflineCache(true);
+                            return;
+                        }
+                    }
+                } catch {
+                    // fall through
+                }
                 setError(err.message || "Failed to load matches");
             })
             .finally(() => {
@@ -143,6 +201,56 @@ export function HomePage() {
             active = false;
         };
     }, []);
+
+    const liveMatch = matches.find((m) => m.status === "LIVE");
+
+    const handleLiveEvent = useCallback(
+        (event) => {
+            if (event.type === "ball") {
+                setIsOfflineCache(false);
+                setMatches((prev) =>
+                    prev.map((m) => {
+                        if (m._id !== event.matchId) return m;
+                        const nextCurrent = event.inningsState
+                            ? {
+                                  ...event.inningsState,
+                                  overs: event.score.overs,
+                                  runRate: event.score.runRate,
+                              }
+                            : {
+                                  ...m.currentInnings,
+                                  runs: event.score.runs,
+                                  wickets: event.score.wickets,
+                                  legalBalls: event.score.legalBalls,
+                                  overs: event.score.overs,
+                                  runRate: event.score.runRate,
+                                  inningsNumber: event.innings,
+                              };
+                        return {
+                            ...m,
+                            cycle: event.cycle ?? m.cycle,
+                            lastSeq: Math.max(m.lastSeq || 0, event.seq),
+                            currentInningsNumber: event.innings,
+                            currentInnings: nextCurrent,
+                        };
+                    })
+                );
+            }
+
+            // When a match finishes & rotates, reload catalogue so Recent Results & Up Next update automatically!
+            if (event.type === "match_cycle") {
+                fetchMatches();
+            }
+        },
+        [fetchMatches]
+    );
+
+    const { connectionState } = useMatchSocket({
+        matchId: liveMatch?._id || "",
+        enabled: Boolean(liveMatch),
+        initialSeq: liveMatch?.lastSeq || 0,
+        onEvent: handleLiveEvent,
+    });
 
     const liveMatches = matches.filter((m) => m.status === "LIVE");
     const upcomingMatches = matches.filter((m) => m.status === "UPCOMING");
@@ -158,6 +266,16 @@ export function HomePage() {
                     Match Centre
                 </h1>
             </div>
+
+            {isOfflineCache && (
+                <div
+                    role="status"
+                    className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+                >
+                    <strong>Offline mode:</strong> showing your last cached match
+                    list. Tap a match to view its saved scorecard.
+                </div>
+            )}
 
             {loading && (
                 <div className="space-y-4">
@@ -195,7 +313,11 @@ export function HomePage() {
                         {liveMatches.length > 0 ? (
                             <div className="space-y-4">
                                 {liveMatches.map((m) => (
-                                    <MatchCard key={m._id} match={m} />
+                                    <MatchCard
+                                        key={m._id}
+                                        match={m}
+                                        connectionState={connectionState}
+                                    />
                                 ))}
                             </div>
                         ) : (
@@ -213,7 +335,7 @@ export function HomePage() {
                             className="space-y-3"
                         >
                             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                                Upcoming
+                                Up Next
                             </h2>
                             {upcomingMatches.length > 0 ? (
                                 upcomingMatches.map((m) => (

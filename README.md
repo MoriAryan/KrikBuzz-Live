@@ -10,10 +10,13 @@ Built solo for **AccioJob India AI Open — Round 2 (Full Stack Developer · Bui
 
 ## Live Links & Demo Credentials
 
-- **Frontend (Live):** https://krikbuzz-byaryan.vercel.app
-- **Backend API (Live):** https://krikbuzz-live-backend-780w.onrender.com
+- **Frontend (Web App):** https://krikbuzz-byaryan.vercel.app
+- **Backend API Base (REST):** https://krikbuzz-live-backend-780w.onrender.com/api
+- **WebSocket Endpoint:** `wss://krikbuzz-live-backend-780w.onrender.com/ws?matchId=demo&since=0`
 - **Health Endpoint:** https://krikbuzz-live-backend-780w.onrender.com/api/health
 - **GitHub Repository:** https://github.com/MoriAryan/KrikBuzz-Live
+
+> **Note for automated contract runners:** The UI (Vercel) and API/WebSocket server (Render) run on separate hosts. Run REST `/api/*` and WebSocket `/ws` tests against `https://krikbuzz-live-backend-780w.onrender.com`.
 
 ### Test Logins (Seeded)
 | Role | Email | Password | Permissions |
@@ -65,17 +68,17 @@ KrikBuzz/
 | Area | Status | Notes |
 | --- | --- | --- |
 | **M1** Auth & roles (`fan`/`admin`) | Done | Dual-mode Bearer + `httpOnly` cookie, server-enforced roles, signup always forces `fan` |
-| **M2** Live feed & data model | Done | Looping `demo` match (≤ 3 s/ball), legal balls only for overs/CRR, cycle rollover & pruning |
-| **M3** Realtime WebSocket & replay | Done | `/ws?matchId=<id>&since=<seq>`, ordered replay buffer + 300-ball RAM ring buffer (50/50 clients, 2ms spread) |
-| **M4** Predictions & leaderboard | Done | `0-5`, `6-10`, `11+`, locked on 1st ball, unique index (`409` dup), 10/3/0 scoring, live WS leaderboard |
-| **M5** Fan chat | Done | Realtime WS broadcast, sliding-window 5 msgs / 10 s (`429`), hybrid AI moderation (`422`) |
-| **M6** AI commentary & Ask the Match | Done | Non-blocking async cached commentary + DB-grounded Ask AI with refusals & fallbacks |
-| **M7** Product quality & tests | Done | Mobile-first dark cricket UI, skeletons/empty/error states, ErrorBoundary, a11y labels, unit + contract + 50-client WS tests |
+| **M2** Live feed & data model | Done | Rotating `demo` match (≤ 3 s/ball, archives completed matches, retains 3 delivery cycles & latest 4 completed matches, Free Hit after no-ball) |
+| **M3** Realtime WebSocket & replay | Done | `/ws?matchId=<id>&since=<seq>`, 1,500-ball pre-serialized RAM buffer (`since=0` from RAM), singleflight DB coalescing, yielding batches, per-IP cap (`120`) |
+| **M4** Predictions & leaderboard | Done | `0-5`, `6-10`, `11+`, locked on 1st ball, unique index (`409` dup), 10/3/0 scoring, mid-over end settlement + `VOID` unplayed overs, live WS leaderboard |
+| **M5** Fan chat | Done | Realtime WS broadcast, sliding-window 5 valid msgs / 10 s (`429`), normalized hybrid AI moderation (`422`) |
+| **M6** AI commentary & Ask the Match | Done | Score-free cached commentary (1 call/min only when viewers connected) + DB-grounded Ask AI (player stats, 1st innings, last over, future refusals) |
+| **M7** Product quality & tests | Done | Live WS homepage score, mobile-first dark UI, arrow-key ARIA tabs, ErrorBoundary, unit + contract + 50-client recent & `since=0` WS tests |
 | **G1** Redis pub/sub multi-instance | Design documented | See `ARCHITECTURE.md` §4 (100k fans) |
 | **G2** AI innings summary (3 highlights) | Done | Grounded summary saved to `Innings.summary` + pushed live via WS `"innings_summary"` |
-| **Bonus** Wicket push notifications | Done | Opt-in toggle using Browser `Notification` API + in-app toast on live wickets |
-| **Bonus** PWA offline scorecard | Done | `manifest.webmanifest`, `sw.js` (app shell only — never caches `/api` or `/ws`), `localStorage` offline snapshot |
-| **Bonus** Voice "Ask the Match" | Done | Web Speech API mic toggle in `AskMatchPanel` (auto-hides if unsupported) |
+| **Bonus** Wicket alerts (in-tab) | Done | Opt-in toggle using Browser `Notification` API (when tab is open) + in-app toast fallback on live wickets |
+| **Bonus** PWA offline scorecard | Done | `manifest.webmanifest`, `sw.js` (app shell only — never caches `/api` or `/ws`), `localStorage` offline match list & scorecard fallback |
+| **Bonus** Voice "Ask the Match" | Done | Single-shot Web Speech API mic toggle in `AskMatchPanel` (auto-hides if unsupported) |
 
 ---
 
@@ -162,6 +165,9 @@ This project followed a vertical-slice engineering plan (**architecture → core
 - **Coding Assistance:** Used Antigravity to scaffold and iterate on features in **Chai aur Backend** coding style (Express 5 + Mongoose 9 + modular controllers/services), then ran unit, contract, and 50-client WS load tests to verify behavior.
 - **Bugs Caught & Verified Independently:**
   - Switched `GEMINI_MODEL` from deprecated `gemini-2.0-flash` (`404`) to active `gemini-3.5-flash-lite` (`200`) and added `404`/`503`/`429` cooldown circuit-breakers.
-  - Added a 300-ball RAM ring buffer + `knownMatches` cache after the initial 50-client WS test exposed Atlas M0 reconnect contention (dropping fan-out spread to `2ms`).
+  - Added a 1,500-ball pre-serialized RAM ring buffer + singleflight DB coalescing after 50-client `since=0` replay contention was caught in independent review.
+  - Fixed stale AI commentary cache bug by caching score-free phrasing and appending real `(over, score)` dynamically; throttled commentary to 1 call/min only when viewers are connected.
+  - Fixed mid-over prediction lockouts (`overCompleted || inningsEnded` + `VOID` status for unplayed overs) and removed `express.urlencoded` to block cross-site form CSRF against cookie auth.
+  - Fixed Ask fallback ordering (refusals/future → 1st innings → last over → named player → team totals), normalized obfuscated abuse (`f u c k`, `fuuuck`, `b1tch`, `chutiye`), and guarded `POST /simulate` by `simulation.enabled`.
   - Fixed Mongoose 9 `ObjectId._id` self-getter quirk in `formatChatMessage` so freshly posted messages return the real sender name.
   - Used `Delivery.exists({ innings, overNumber })` for prediction locking so an illegal 1st ball (wide/no-ball) still locks the over immediately.

@@ -96,3 +96,10 @@ export const askRateLimit = createSlidingWindowLimiter({
     windowMs: 60 * 1000,
     message: "Too many Ask AI questions right now — give the umpire a moment.",
 });
+
+// Protects admin simulate endpoint from accidental floods while keeping tests smooth
+export const simulateRateLimit = createSlidingWindowLimiter({
+    maxRequests: 60,
+    windowMs: 60 * 1000,
+    message: "Too many manual balls requested — let the bowler breathe.",
+});
