@@ -70,6 +70,15 @@ export function AuthProvider({ children }) {
         }
     }
 
+    async function updateProfile({ name, avatar }) {
+        const data = await apiFetch("/api/auth/me", {
+            method: "PATCH",
+            body: JSON.stringify({ name, avatar }),
+        });
+        setUser(data.user);
+        return data.user;
+    }
+
     return (
         <AuthContext.Provider
             value={{
@@ -80,6 +89,7 @@ export function AuthProvider({ children }) {
                 signup,
                 login,
                 logout,
+                updateProfile,
             }}
         >
             {children}

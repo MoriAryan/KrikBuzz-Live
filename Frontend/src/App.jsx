@@ -9,6 +9,7 @@ import { HomePage } from "./pages/HomePage.jsx";
 import { MatchCentrePage } from "./pages/MatchCentrePage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { SignupPage } from "./pages/SignupPage.jsx";
+import { ProfilePage } from "./pages/ProfilePage.jsx";
 
 function App() {
     return (
@@ -28,6 +29,7 @@ function App() {
                                     />
                                     <Route path="/login" element={<LoginPage />} />
                                     <Route path="/signup" element={<SignupPage />} />
+                                    <Route path="/profile" element={<ProfilePage />} />
                                     <Route path="*" element={<Navigate to="/" replace />} />
                                 </Routes>
                             </div>
