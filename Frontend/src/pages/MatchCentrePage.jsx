@@ -330,7 +330,7 @@ export function MatchCentrePage() {
         return () => {
             active = false;
         };
-    }, [id]);
+    }, [id, markAppReady]);
 
     useEffect(() => {
         if (!isAuthenticated) return undefined;
