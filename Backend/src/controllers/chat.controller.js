@@ -19,6 +19,7 @@ function formatChatMessage(doc, fallbackUser = null) {
         matchId: doc.match,
         userId: userObj?._id || doc.user,
         userName: userObj?.name || "Fan",
+        userAvatar: userObj?.avatar || null,
         text: doc.text,
         createdAt: doc.createdAt,
     };
@@ -36,7 +37,7 @@ const getMessages = asyncHandler(async (req, res) => {
     const docs = await Message.find({ match: matchId })
         .sort({ createdAt: -1 })
         .limit(MAX_CHAT_HISTORY)
-        .populate("user", "name")
+        .populate("user", "name avatar")
         .lean();
 
     const messages = docs.reverse().map((doc) => formatChatMessage(doc));

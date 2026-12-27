@@ -4,8 +4,8 @@ import { apiFetch } from "../lib/api.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const BUCKETS = [
-    { id: "0-5", label: "0–5", hint: "Quiet over" },
-    { id: "6-10", label: "6–10", hint: "Steady over" },
+    { id: "0-5", label: "0–5", hint: "Quiet" },
+    { id: "6-10", label: "6–10", hint: "Steady" },
     { id: "11+", label: "11+", hint: "Big over" },
 ];
 
@@ -63,7 +63,7 @@ export function PredictionsPanel({
                 }
             );
             setFeedback(
-                `Locked ${created.bucket} for Innings ${created.innings}, Over ${created.over}!`
+                `Locked ${created.bucket} for Innings ${created.innings}, Over ${created.over}.`
             );
             onPredictionCreated?.(created);
         } catch (err) {
@@ -76,68 +76,66 @@ export function PredictionsPanel({
     return (
         <section
             aria-label="Over predictions"
-            className="rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4 space-y-4"
+            className="kb-panel space-y-4 rounded-2xl p-4"
         >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-start justify-between gap-2 border-b border-kb-border pb-2.5">
                 <div>
-                    <h2 className="text-sm font-bold text-white">
+                    <h2 className="font-display text-lg font-bold tracking-tight text-kb-ink">
                         Over Predictions
                     </h2>
-                    <p className="text-[11px] text-zinc-400">
-                        10 pts exact · 3 pts adjacent · 0 other
+                    <p className="font-mono text-[10px] text-kb-muted">
+                        10 exact · 3 adjacent · 0 other
                     </p>
                 </div>
                 {isAuthenticated && (
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold tabular-nums text-emerald-300">
+                    <span className="kb-tabular rounded-sm border border-kb-turf/40 bg-kb-turf-soft px-2 py-0.5 font-mono text-xs font-bold text-kb-turf">
                         {totalPoints} pts
                     </span>
                 )}
             </div>
 
             {!isAuthenticated ? (
-                <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-950/60 p-4 text-center">
-                    <p className="text-xs text-zinc-300">
-                        Log in to predict runs in the next over and climb the
-                        leaderboard.
+                <div className="rounded-md border border-dashed border-kb-border bg-kb-canvas/60 p-4 text-center">
+                    <p className="text-xs text-kb-ink-soft">
+                        Log in to predict runs in the next over and climb the leaderboard.
                     </p>
                     <Link
                         to="/login"
                         state={{ from: location.pathname }}
-                        className="mt-3 inline-block rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                        className="mt-3 inline-block rounded-md bg-kb-turf px-3.5 py-1.5 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong"
                     >
                         Log in to predict
                     </Link>
                 </div>
             ) : !canPredictOver ? (
-                <p className="rounded-xl border border-dashed border-zinc-800 p-4 text-center text-xs text-zinc-400">
+                <p className="rounded-md border border-dashed border-kb-border p-4 text-center text-xs text-kb-muted">
                     {isLive
-                        ? "Final over is underway — next innings opens shortly."
-                        : "Predictions are only open during live matches."}
+                        ? "Final over underway — next innings opens shortly."
+                        : "Predictions are open only during live matches."}
                 </p>
             ) : existingForNextOver ? (
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs">
-                    <div className="flex items-center justify-between">
-                        <span className="font-semibold text-amber-200">
-                            LOCKED · Over {nextOverNumber}
+                <div className="rounded-md border border-kb-amber/40 bg-kb-amber-soft p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-kb-amber">
+                            Locked · Ov {nextOverNumber}
                         </span>
-                        <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-bold text-amber-100">
+                        <span className="rounded-sm border border-kb-amber/40 bg-kb-surface px-2 py-0.5 font-mono font-bold text-kb-ink">
                             {existingForNextOver.bucket} runs
                         </span>
                     </div>
-                    <p className="mt-1.5 text-[11px] text-amber-100/75">
-                        Result scores automatically when over {nextOverNumber}{" "}
-                        finishes.
+                    <p className="mt-1.5 text-[11px] text-kb-ink-soft">
+                        Scores automatically when over {nextOverNumber} concludes.
                     </p>
                 </div>
             ) : (
                 <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-emerald-300">
-                            OPEN · Innings {currentInnings.inningsNumber}, Over{" "}
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-kb-turf">
+                            Open · Inn {currentInnings.inningsNumber}, Ov{" "}
                             {nextOverNumber}
                         </span>
-                        <span className="text-[11px] text-zinc-500">
-                            Locks on 1st ball
+                        <span className="font-mono text-[10px] text-kb-muted">
+                            Locks ball 1
                         </span>
                     </div>
 
@@ -155,16 +153,16 @@ export function PredictionsPanel({
                                     role="radio"
                                     aria-checked={active}
                                     onClick={() => setSelectedBucket(bucket.id)}
-                                    className={`rounded-xl border px-2 py-2.5 text-center transition ${
+                                    className={`rounded-md border px-2 py-2.5 text-center transition ${
                                         active
-                                            ? "border-emerald-400 bg-emerald-500/20 text-white"
-                                            : "border-zinc-700 bg-zinc-950/70 text-zinc-300 hover:border-zinc-500"
+                                            ? "border-kb-turf bg-kb-turf-soft text-kb-ink"
+                                            : "border-kb-border bg-kb-canvas text-kb-ink-soft hover:border-kb-border-strong"
                                     }`}
                                 >
-                                    <div className="text-sm font-bold">
+                                    <div className="font-display text-lg font-extrabold leading-none">
                                         {bucket.label}
                                     </div>
-                                    <div className="text-[10px] text-zinc-400">
+                                    <div className="mt-1 font-mono text-[10px] text-kb-muted">
                                         {bucket.hint}
                                     </div>
                                 </button>
@@ -175,14 +173,14 @@ export function PredictionsPanel({
                     {error && (
                         <p
                             role="alert"
-                            className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+                            className="rounded-md border border-kb-cherry/40 bg-kb-cherry-soft px-3 py-2 text-xs text-kb-cherry"
                         >
                             {error}
                         </p>
                     )}
 
                     {feedback && (
-                        <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+                        <p className="rounded-md border border-kb-turf/40 bg-kb-turf-soft px-3 py-2 text-xs text-kb-turf">
                             {feedback}
                         </p>
                     )}
@@ -191,56 +189,54 @@ export function PredictionsPanel({
                         type="button"
                         onClick={handleSubmit}
                         disabled={submitting}
-                        className="w-full rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="w-full rounded-md bg-kb-turf px-3 py-2 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {submitting
-                            ? "Locking prediction..."
-                            : `Predict ${selectedBucket} runs`}
+                            ? "Locking pick..."
+                            : `Lock ${selectedBucket} runs`}
                     </button>
                 </div>
             )}
 
-            {/* Recent prediction history */}
             {isAuthenticated && myPredictions.length > 0 && (
-                <div className="border-t border-zinc-800/80 pt-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                        Your Recent Picks
+                <div className="border-t border-kb-border pt-3">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-muted">
+                        Recent Picks
                     </p>
-                    <ul className="mt-2 space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1">
                         {myPredictions.slice(0, 6).map((pred) => {
                             const settled = pred.status === "SETTLED";
                             const isVoid = pred.status === "VOID";
                             return (
                                 <li
                                     key={pred._id}
-                                    className="flex items-center justify-between rounded-lg bg-zinc-950/60 px-2.5 py-2 text-[11px]"
+                                    className="flex items-center justify-between rounded-sm border border-kb-border bg-kb-canvas/70 px-2.5 py-2 text-[11px]"
                                 >
-                                    <div className="text-zinc-300">
-                                        <span className="font-semibold text-white">
-                                            C{pred.cycle} · I{pred.innings} · Ov{" "}
+                                    <div className="text-kb-ink-soft">
+                                        <span className="font-mono font-semibold text-kb-ink">
+                                            C{pred.cycle} · I{pred.innings} · O
                                             {pred.over}
                                         </span>
-                                        <span className="ml-1.5 text-zinc-400">
+                                        <span className="ml-1.5 text-kb-muted">
                                             ({pred.bucket})
                                         </span>
                                         {settled && (
-                                            <span className="ml-1.5 text-zinc-500">
-                                                → {pred.actualRuns} (
-                                                {pred.actualBucket})
+                                            <span className="ml-1.5 font-mono text-kb-muted">
+                                                → {pred.actualRuns}
                                             </span>
                                         )}
                                     </div>
                                     <span
-                                        className={`font-bold tabular-nums ${
+                                        className={`kb-tabular font-mono font-bold ${
                                             isVoid
-                                                ? "text-zinc-500"
+                                                ? "text-kb-muted"
                                                 : !settled
-                                                  ? "text-amber-300"
+                                                  ? "text-kb-amber"
                                                   : pred.points === 10
-                                                    ? "text-emerald-400"
+                                                    ? "text-kb-turf"
                                                     : pred.points === 3
-                                                      ? "text-sky-300"
-                                                      : "text-zinc-500"
+                                                      ? "text-kb-ink"
+                                                      : "text-kb-muted"
                                         }`}
                                     >
                                         {isVoid

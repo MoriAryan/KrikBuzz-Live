@@ -142,7 +142,7 @@ connectDB()
                     }
                 })();
             },
-            onCycleReset: ({ matchId, match, cycle, innings }) => {
+            onCycleReset: ({ matchId, match, cycle, innings, previousMatch }) => {
                 broadcast(matchId, {
                     type: "match_cycle",
                     matchId,
@@ -150,6 +150,8 @@ connectDB()
                     title: match?.title,
                     seriesName: match?.seriesName,
                     teams: match?.teams,
+                    toss: match?.toss?.winner ? match.toss : null,
+                    previousMatch: previousMatch || null,
                     innings: formatInningsSummary(
                         innings,
                         match?.oversPerInnings || 20

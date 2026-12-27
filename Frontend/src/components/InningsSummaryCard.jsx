@@ -6,39 +6,32 @@ export function InningsSummaryCard({ summaries = [] }) {
     if (visible.length === 0) return null;
 
     return (
-        <section
-            aria-label="AI innings summaries"
-            className="space-y-3"
-        >
+        <section aria-label="Innings review highlights" className="space-y-3">
             {visible.map((inn) => (
                 <article
                     key={`${inn.cycle}-${inn.inningsNumber}`}
-                    className="rounded-2xl border border-emerald-500/25 bg-emerald-950/20 p-4"
+                    className="kb-panel rounded-2xl border-kb-turf/35 p-4"
                 >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-400">
-                            AI Innings {inn.inningsNumber} Summary ·{" "}
-                            {inn.battingTeam}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-kb-border pb-2">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-kb-turf">
+                            Innings {inn.inningsNumber} Review · {inn.battingTeam}
                         </span>
-                        <span className="text-[10px] tabular-nums text-zinc-400">
+                        <span className="kb-tabular font-mono text-xs font-semibold text-kb-ink">
                             {inn.runs}/{inn.wickets}
                         </span>
                     </div>
                     {inn.summary.text && (
-                        <p className="mt-1.5 text-xs font-medium text-white">
+                        <p className="mt-2.5 text-sm font-semibold text-kb-ink">
                             {inn.summary.text}
                         </p>
                     )}
-                    <ul className="mt-2.5 space-y-1 text-xs text-zinc-300">
+                    <ul className="mt-2.5 space-y-1.5 text-xs text-kb-ink-soft">
                         {inn.summary.highlights.map((highlight, idx) => (
-                            <li
-                                key={idx}
-                                className="flex items-start gap-2"
-                            >
-                                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-300">
+                            <li key={idx} className="flex items-start gap-2.5">
+                                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-kb-turf/35 bg-kb-turf-soft font-mono text-[10px] font-bold text-kb-turf">
                                     {idx + 1}
                                 </span>
-                                <span>{highlight}</span>
+                                <span className="leading-relaxed">{highlight}</span>
                             </li>
                         ))}
                     </ul>

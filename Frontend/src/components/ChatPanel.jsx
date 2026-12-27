@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { apiFetch } from "../lib/api.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { AVATAR_OPTIONS, Avatar } from "./Avatar.jsx";
+
+const QUICK_REACTIONS = ["Shot!", "What a ball", "Gone!", "Crucial over"];
 
 function formatTime(isoString) {
     if (!isoString) return "";
@@ -15,6 +18,34 @@ function formatTime(isoString) {
     }
 }
 
+function getFallbackAvatar(seed = "") {
+    let hash = 0;
+    const str = String(seed);
+    for (let i = 0; i < str.length; i++) {
+        hash = (hash * 31 + str.charCodeAt(i)) % AVATAR_OPTIONS.length;
+    }
+    return AVATAR_OPTIONS[hash]?.id || "turf-crease";
+}
+
+function SendArrowIcon() {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+        </svg>
+    );
+}
+
 export function ChatPanel({ matchId, messages = [], onMessageSent }) {
     const { user, isAuthenticated } = useAuth();
     const location = useLocation();
@@ -22,17 +53,15 @@ export function ChatPanel({ matchId, messages = [], onMessageSent }) {
     const [text, setText] = useState("");
     const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
-    const [errorType, setErrorType] = useState(""); // "moderation" | "ratelimit" | "generic"
+    const [errorType, setErrorType] = useState("");
     const bottomRef = useRef(null);
 
-    // Keep latest message visible without jumping the whole page
     useEffect(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }, [messages.length]);
 
-    async function handleSubmit(event) {
-        event.preventDefault();
-        const trimmed = text.trim();
+    async function sendText(raw) {
+        const trimmed = String(raw || "").trim();
         if (!trimmed || sending) return;
 
         setSending(true);
@@ -56,61 +85,102 @@ export function ChatPanel({ matchId, messages = [], onMessageSent }) {
         }
     }
 
+    function handleSubmit(event) {
+        event.preventDefault();
+        sendText(text);
+    }
+
     return (
         <section
             aria-label="Fan chat"
-            className="flex h-[28rem] flex-col rounded-2xl border border-zinc-800 bg-zinc-900/75"
+            className="kb-panel flex h-[29rem] flex-col overflow-hidden rounded-2xl lg:h-[31rem]"
         >
-            <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-                <div>
-                    <h2 className="text-sm font-bold text-white">Fan Chat</h2>
-                    <p className="text-[10px] text-zinc-500">
-                        Max 5 messages / 10s · AI moderated
-                    </p>
+            {/* Terrace header */}
+            <div className="flex items-center justify-between border-b border-kb-border px-4 py-3">
+                <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-kb-turf" />
+                    <div>
+                        <h2 className="font-display text-lg font-bold leading-none tracking-tight text-kb-ink">
+                            Fan Terrace
+                        </h2>
+                        <p className="mt-0.5 font-mono text-[9.5px] text-kb-muted">
+                            Live crowd · Moderated
+                        </p>
+                    </div>
                 </div>
-                <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-medium tabular-nums text-zinc-400">
-                    {messages.length} msgs
+                <span className="kb-tabular rounded-full bg-kb-elevated px-2.5 py-0.5 font-mono text-[10px] font-semibold text-kb-muted">
+                    {messages.length}
                 </span>
             </div>
 
-            {/* Messages list */}
-            <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+            {/* Warm asymmetric conversation bubbles */}
+            <div className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3.5">
                 {messages.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-center">
-                        <div>
-                            <p className="text-xs font-medium text-zinc-300">
-                                Quiet in the stands...
-                            </p>
-                            <p className="mt-1 text-[11px] text-zinc-500">
-                                Kick off the match banter with the first message!
-                            </p>
-                        </div>
+                    <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                        <p className="font-display text-lg font-bold text-kb-ink">
+                            Quiet in the stands
+                        </p>
+                        <p className="mt-1 max-w-[220px] text-xs text-kb-muted">
+                            Drop the first shout on the match — reaction pills below work in one tap.
+                        </p>
                     </div>
                 ) : (
-                    messages.map((msg) => {
+                    messages.map((msg, idx) => {
                         const isMine =
                             user && String(msg.userId) === String(user._id);
+                        const prev = messages[idx - 1];
+                        const sameAuthor =
+                            prev && String(prev.userId) === String(msg.userId);
+                        const avatarId = isMine
+                            ? user?.avatar || "turf-crease"
+                            : msg.userAvatar ||
+                              getFallbackAvatar(msg.userId || msg.userName);
+
                         return (
                             <div
                                 key={msg._id}
-                                className={`flex flex-col ${
-                                    isMine ? "items-end" : "items-start"
-                                }`}
+                                className={`flex items-end gap-2 ${
+                                    isMine ? "flex-row-reverse" : "flex-row"
+                                } ${sameAuthor ? "!mt-1" : "mt-2.5"}`}
                             >
-                                <div className="mb-0.5 flex items-center gap-1.5 text-[10px] text-zinc-500">
-                                    <span className="font-medium text-zinc-400">
-                                        {isMine ? "You" : msg.userName}
-                                    </span>
-                                    <span>{formatTime(msg.createdAt)}</span>
+                                <div className="w-7 shrink-0">
+                                    {!sameAuthor && (
+                                        <Avatar
+                                            avatarId={avatarId}
+                                            name={
+                                                isMine
+                                                    ? user?.name || "You"
+                                                    : msg.userName
+                                            }
+                                            size={28}
+                                        />
+                                    )}
                                 </div>
+
                                 <div
-                                    className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words ${
-                                        isMine
-                                            ? "rounded-tr-sm bg-emerald-600/25 border border-emerald-500/35 text-emerald-50"
-                                            : "rounded-tl-sm bg-zinc-950/80 border border-zinc-800 text-zinc-200"
+                                    className={`flex max-w-[82%] flex-col ${
+                                        isMine ? "items-end" : "items-start"
                                     }`}
                                 >
-                                    {msg.text}
+                                    {!sameAuthor && (
+                                        <div className="mb-1 flex items-center gap-1.5 px-1">
+                                            <span className="text-[10.5px] font-bold text-kb-ink-soft">
+                                                {isMine ? "You" : msg.userName}
+                                            </span>
+                                            <span className="kb-tabular font-mono text-[9.5px] text-kb-muted">
+                                                {formatTime(msg.createdAt)}
+                                            </span>
+                                        </div>
+                                    )}
+                                    <p
+                                        className={`break-words px-3.5 py-2 text-xs leading-relaxed sm:text-[13px] ${
+                                            isMine
+                                                ? "rounded-2xl rounded-br-sm bg-kb-turf font-medium text-kb-turf-ink"
+                                                : "rounded-2xl rounded-bl-sm border border-kb-border bg-kb-elevated/70 text-kb-ink"
+                                        }`}
+                                    >
+                                        {msg.text}
+                                    </p>
                                 </div>
                             </div>
                         );
@@ -119,60 +189,82 @@ export function ChatPanel({ matchId, messages = [], onMessageSent }) {
                 <div ref={bottomRef} />
             </div>
 
-            {/* Error banner */}
             {error && (
                 <div
                     role="alert"
                     className={`mx-3 mb-2 rounded-xl border px-3 py-2 text-[11px] ${
                         errorType === "moderation"
-                            ? "border-red-500/40 bg-red-500/15 text-red-200"
+                            ? "border-kb-cherry/45 bg-kb-cherry-soft text-kb-cherry"
                             : errorType === "ratelimit"
-                              ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
-                              : "border-zinc-700 bg-zinc-800 text-zinc-200"
+                              ? "border-kb-amber/45 bg-kb-amber-soft text-kb-amber"
+                              : "border-kb-border bg-kb-elevated text-kb-ink"
                     }`}
                 >
-                    <strong className="mr-1 uppercase">
+                    <strong className="mr-1 font-mono uppercase">
                         {errorType === "moderation"
                             ? "Blocked:"
                             : errorType === "ratelimit"
-                              ? "Slow down:"
+                              ? "Hold on:"
                               : "Error:"}
                     </strong>
                     {error}
                 </div>
             )}
 
-            {/* Composer */}
-            <div className="border-t border-zinc-800 p-3">
+            {/* One-tap text reaction pills + rounded composer */}
+            <div className="space-y-2 border-t border-kb-border bg-kb-canvas/60 p-3">
                 {isAuthenticated ? (
-                    <form onSubmit={handleSubmit} className="flex items-center gap-2">
-                        <label htmlFor="chat-input" className="sr-only">
-                            Chat message
-                        </label>
-                        <input
-                            id="chat-input"
-                            type="text"
-                            maxLength={500}
-                            value={text}
-                            onChange={(e) => setText(e.target.value)}
-                            placeholder="React to the match..."
-                            className="flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
-                        />
-                        <button
-                            type="submit"
-                            disabled={sending || !text.trim()}
-                            className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    <>
+                        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                            {QUICK_REACTIONS.map((label) => (
+                                <button
+                                    key={label}
+                                    type="button"
+                                    disabled={sending}
+                                    onClick={() => sendText(label)}
+                                    className="shrink-0 rounded-full border border-kb-border bg-kb-surface px-2.5 py-1 text-[11px] font-semibold text-kb-ink-soft transition hover:border-kb-turf hover:bg-kb-turf-soft hover:text-kb-turf active:scale-95 disabled:opacity-50"
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+
+                        <form
+                            onSubmit={handleSubmit}
+                            className="flex items-center gap-2 rounded-full border border-kb-border bg-kb-surface p-1 pl-3.5 focus-within:border-kb-turf"
                         >
-                            {sending ? "..." : "Send"}
-                        </button>
-                    </form>
+                            <label htmlFor="chat-input" className="sr-only">
+                                Chat message
+                            </label>
+                            <input
+                                id="chat-input"
+                                type="text"
+                                maxLength={500}
+                                value={text}
+                                onChange={(e) => setText(e.target.value)}
+                                placeholder="Say something to the crowd..."
+                                className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-kb-ink placeholder-kb-muted/70 focus:outline-none"
+                            />
+                            <span className="kb-tabular hidden font-mono text-[9.5px] text-kb-muted sm:inline">
+                                {text.length}/500
+                            </span>
+                            <button
+                                type="submit"
+                                disabled={sending || !text.trim()}
+                                aria-label="Send message"
+                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-kb-turf text-kb-turf-ink transition hover:bg-kb-turf-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                <SendArrowIcon />
+                            </button>
+                        </form>
+                    </>
                 ) : (
-                    <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
-                        <span>Log in to join the match chat.</span>
+                    <div className="flex items-center justify-between gap-2 text-xs text-kb-muted">
+                        <span>Log in to join the stand chat.</span>
                         <Link
                             to="/login"
                             state={{ from: location.pathname }}
-                            className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                            className="shrink-0 rounded-full bg-kb-turf px-3.5 py-1.5 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong"
                         >
                             Log in
                         </Link>

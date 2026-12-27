@@ -234,7 +234,26 @@ test("Ask the Match fallback answers player, 1st innings, last over & refuses fu
     assert.match(lastOver, /Over 8.*11/);
 
     const greeting = answerFromFactsFallback("Hey what's up", facts);
-    assert.match(greeting, /KrikBuzz Ask AI/i);
+    assert.match(greeting, /KrikBuzz Scorer/i);
+
+    // Real speech-to-text noisy phrasing captured during user testing
+    const sttMostMatch = answerFromFactsFallback(
+        "Which player scored the most match in this match till now",
+        facts
+    );
+    assert.match(sttMostMatch, /V\. Kohli/);
+
+    const sttMaxPoint = answerFromFactsFallback(
+        "Which batter scored the maximum point till now",
+        facts
+    );
+    assert.match(sttMaxPoint, /V\. Kohli/);
+
+    const hinglishChase = answerFromFactsFallback(
+        "kitne run chahiye?",
+        facts
+    );
+    assert.match(hinglishChase, /107/);
 
     const refusal = answerFromFactsFallback(
         "Who won the 2011 World Cup?",

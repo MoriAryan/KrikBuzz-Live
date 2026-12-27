@@ -8,6 +8,15 @@ import {
 import { USER_ROLES } from "../constants.js";
 import { User } from "../models/user.model.js";
 
+const ALLOWED_AVATARS = new Set([
+    "turf-crease",
+    "cherry-seam",
+    "amber-stump",
+    "slate-chevron",
+    "cream-stripes",
+    "floodlight",
+]);
+
 // Single safe user serializer so signup, login, and /me always return the same shape
 function formatPublicUser(user) {
     return {
@@ -15,6 +24,7 @@ function formatPublicUser(user) {
         name: user.name,
         email: user.email,
         role: user.role,
+        avatar: user.avatar || "turf-crease",
     };
 }
 
@@ -130,4 +140,42 @@ const getCurrentUser = asyncHandler(async (req, res) => {
     });
 });
 
-export { signupUser, loginUser, logoutUser, getCurrentUser };
+const updateCurrentUser = asyncHandler(async (req, res) => {
+    const updates = {};
+
+    if (req.body?.name !== undefined) {
+        const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+        if (!name || name.length > 80) {
+            throw new ApiError(400, "Name must be between 1 and 80 characters");
+        }
+        updates.name = name;
+    }
+
+    if (req.body?.avatar !== undefined) {
+        const avatar =
+            typeof req.body.avatar === "string" ? req.body.avatar.trim() : "";
+        if (!ALLOWED_AVATARS.has(avatar)) {
+            throw new ApiError(400, "Invalid avatar selection");
+        }
+        updates.avatar = avatar;
+    }
+
+    if (Object.keys(updates).length === 0) {
+        throw new ApiError(400, "Provide a name or avatar to update");
+    }
+
+    const updated = await User.findByIdAndUpdate(
+        req.user._id,
+        { $set: updates },
+        { returnDocument: "after", runValidators: true }
+    );
+    if (!updated) {
+        throw new ApiError(404, "User not found");
+    }
+
+    return res.status(200).json({
+        user: formatPublicUser(updated),
+    });
+});
+
+export { signupUser, loginUser, logoutUser, getCurrentUser, updateCurrentUser };

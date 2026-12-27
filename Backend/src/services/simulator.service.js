@@ -437,7 +437,6 @@ async function runSingleBall(matchId) {
 async function archiveCompletedCycle(match, completedInnings2) {
     const archiveId = `archive-c${match.cycle}`;
     const alreadyArchived = await Match.exists({ _id: archiveId });
-    if (alreadyArchived) return;
 
     const firstInnings = await Innings.findOne({
         match: match._id,
@@ -457,6 +456,10 @@ async function archiveCompletedCycle(match, completedInnings2) {
         }
     }
 
+    if (alreadyArchived) {
+        return { archiveId, title: match.title, winner, resultDescription };
+    }
+
     await Match.create({
         _id: archiveId,
         title: match.title,
@@ -470,6 +473,9 @@ async function archiveCompletedCycle(match, completedInnings2) {
         currentInningsNumber: 2,
         startedAt: match.startedAt || new Date(),
         completedAt: new Date(),
+        toss: match.toss?.winner
+            ? match.toss
+            : { winner: match.teams?.teamA?.name || null, decision: "BAT" },
         winner,
         resultDescription,
         simulation: { enabled: false, loopForever: false },
@@ -525,6 +531,8 @@ async function archiveCompletedCycle(match, completedInnings2) {
             Innings.deleteMany({ match: { $in: oldIds } }),
         ]);
     }
+
+    return { archiveId, title: match.title, winner, resultDescription };
 }
 
 async function syncUpcomingFixture(currentCycle) {
@@ -610,8 +618,9 @@ async function advanceAfterInningsEnd(match, completedInnings) {
     }
 
     // 1. Archive the just-finished match into Recent Results so users can click & view it
+    let previousMatch = null;
     try {
-        await archiveCompletedCycle(match, completedInnings);
+        previousMatch = await archiveCompletedCycle(match, completedInnings);
     } catch (err) {
         console.warn("Could not archive completed cycle:", err.message);
     }
@@ -622,6 +631,11 @@ async function advanceAfterInningsEnd(match, completedInnings) {
     const nextTeams = {
         teamA: nextFixture.teamA,
         teamB: nextFixture.teamB,
+    };
+    const teamAWonToss = Math.random() < 0.55;
+    const nextToss = {
+        winner: teamAWonToss ? nextTeams.teamA.name : nextTeams.teamB.name,
+        decision: teamAWonToss ? "BAT" : "BOWL",
     };
 
     const newInnings1 = await findOrCreateInnings({
@@ -639,6 +653,7 @@ async function advanceAfterInningsEnd(match, completedInnings) {
                 title: nextFixture.title,
                 seriesName: nextFixture.seriesName,
                 teams: nextTeams,
+                toss: nextToss,
                 cycle: nextCycle,
                 currentInningsNumber: 1,
                 currentInnings: newInnings1._id,
@@ -662,6 +677,7 @@ async function advanceAfterInningsEnd(match, completedInnings) {
         cycle: nextCycle,
         match: updatedMatch,
         innings: newInnings1,
+        previousMatch,
     });
 }
 

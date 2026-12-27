@@ -3,8 +3,10 @@ import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../lib/api.js";
 import { getBallLabel } from "../lib/cricket.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useBoot } from "../context/BootContext.jsx";
 import { useMatchSocket } from "../hooks/useMatchSocket.js";
 import { ScoreboardCard } from "../components/ScoreboardCard.jsx";
+import { MatchSwitchBanner } from "../components/MatchSwitchBanner.jsx";
 import { BallFeed } from "../components/BallFeed.jsx";
 import { ConnectionBadge } from "../components/ConnectionBadge.jsx";
 import { PredictionsPanel } from "../components/PredictionsPanel.jsx";
@@ -12,6 +14,8 @@ import { LeaderboardPanel } from "../components/LeaderboardPanel.jsx";
 import { ChatPanel } from "../components/ChatPanel.jsx";
 import { AskMatchPanel } from "../components/AskMatchPanel.jsx";
 import { InningsSummaryCard } from "../components/InningsSummaryCard.jsx";
+import { StumpsIcon } from "../components/CricketArt.jsx";
+import { BrandMark } from "../components/BrandLogo.jsx";
 
 function updatePlayerStatsWithBall(prevStats, ball) {
     const batting = [...(prevStats?.batting || [])].map((b) => ({ ...b }));
@@ -94,50 +98,50 @@ function ScorecardTable({ playerStats }) {
 
     if (!batting.length && !bowling.length) {
         return (
-            <p className="rounded-xl border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500">
+            <p className="rounded-2xl border border-dashed border-kb-border bg-kb-surface/60 p-8 text-center text-xs text-kb-muted">
                 Scorecard stats will appear once deliveries are bowled.
             </p>
         );
     }
 
     return (
-        <div className="space-y-5">
-            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/70">
+        <div className="space-y-4">
+            <div className="kb-panel overflow-x-auto rounded-2xl">
                 <table className="w-full text-left text-xs">
-                    <thead className="border-b border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-500">
+                    <thead className="border-b border-kb-border bg-kb-elevated/55 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
                         <tr>
-                            <th className="px-3 py-2.5">Batter</th>
-                            <th className="px-2 py-2.5 text-right">R</th>
-                            <th className="px-2 py-2.5 text-right">B</th>
-                            <th className="px-2 py-2.5 text-right">4s</th>
-                            <th className="px-2 py-2.5 text-right">6s</th>
-                            <th className="px-3 py-2.5 text-right">SR</th>
+                            <th className="px-4 py-3">Batter</th>
+                            <th className="px-2 py-3 text-right">R</th>
+                            <th className="px-2 py-3 text-right">B</th>
+                            <th className="px-2 py-3 text-right">4s</th>
+                            <th className="px-2 py-3 text-right">6s</th>
+                            <th className="px-4 py-3 text-right">SR</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/70">
+                    <tbody className="divide-y divide-kb-border/70">
                         {batting.map((b) => (
-                            <tr key={b.name} className="text-zinc-200">
-                                <td className="px-3 py-2">
-                                    <span className="font-medium">{b.name}</span>
+                            <tr key={b.name} className="text-kb-ink-soft hover:bg-kb-elevated/35">
+                                <td className="px-4 py-2.5">
+                                    <span className="font-semibold text-kb-ink">{b.name}</span>
                                     {b.isOut && (
-                                        <span className="ml-1.5 text-[10px] uppercase text-red-400">
+                                        <span className="ml-2 font-mono text-[10px] uppercase text-kb-cherry">
                                             {b.dismissal?.replace("_", " ")}
                                         </span>
                                     )}
                                 </td>
-                                <td className="px-2 py-2 text-right font-semibold tabular-nums text-white">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono font-bold text-kb-ink">
                                     {b.runs}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {b.balls}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {b.fours}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {b.sixes}
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-4 py-2.5 text-right font-mono text-kb-muted">
                                     {b.strikeRate}
                                 </td>
                             </tr>
@@ -146,33 +150,33 @@ function ScorecardTable({ playerStats }) {
                 </table>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/70">
+            <div className="kb-panel overflow-x-auto rounded-2xl">
                 <table className="w-full text-left text-xs">
-                    <thead className="border-b border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-500">
+                    <thead className="border-b border-kb-border bg-kb-elevated/55 font-mono text-[10px] uppercase tracking-wider text-kb-muted">
                         <tr>
-                            <th className="px-3 py-2.5">Bowler</th>
-                            <th className="px-2 py-2.5 text-right">O</th>
-                            <th className="px-2 py-2.5 text-right">R</th>
-                            <th className="px-2 py-2.5 text-right">W</th>
-                            <th className="px-3 py-2.5 text-right">Econ</th>
+                            <th className="px-4 py-3">Bowler</th>
+                            <th className="px-2 py-3 text-right">O</th>
+                            <th className="px-2 py-3 text-right">R</th>
+                            <th className="px-2 py-3 text-right">W</th>
+                            <th className="px-4 py-3 text-right">Econ</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/70">
+                    <tbody className="divide-y divide-kb-border/70">
                         {bowling.map((bw) => (
-                            <tr key={bw.name} className="text-zinc-200">
-                                <td className="px-3 py-2 font-medium">
+                            <tr key={bw.name} className="text-kb-ink-soft hover:bg-kb-elevated/35">
+                                <td className="px-4 py-2.5 font-semibold text-kb-ink">
                                     {bw.name}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {bw.overs}
                                 </td>
-                                <td className="px-2 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono text-kb-muted">
                                     {bw.runsConceded}
                                 </td>
-                                <td className="px-2 py-2 text-right font-semibold tabular-nums text-white">
+                                <td className="kb-tabular px-2 py-2.5 text-right font-mono font-bold text-kb-ink">
                                     {bw.wickets}
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums text-zinc-400">
+                                <td className="kb-tabular px-4 py-2.5 text-right font-mono text-kb-muted">
                                     {bw.economy.toFixed(2)}
                                 </td>
                             </tr>
@@ -184,18 +188,64 @@ function ScorecardTable({ playerStats }) {
     );
 }
 
-const TABS = [
+const DESK_VIEWS = [
     { id: "feed", label: "Live Feed" },
     { id: "scorecard", label: "Scorecard" },
-    { id: "chat", label: "Fan Chat" },
-    { id: "ask", label: "Ask AI" },
-    { id: "predictions", label: "Predictions", mobileOnly: true },
-    { id: "leaderboard", label: "Leaderboard", mobileOnly: true },
 ];
+
+const RAIL_VIEWS = [
+    { id: "chat", label: "Fan Chat" },
+    { id: "predictions", label: "Predictions" },
+];
+
+const MOBILE_DOCK = [
+    { id: "feed", label: "Feed" },
+    { id: "scorecard", label: "Score" },
+    { id: "chat", label: "Chat" },
+    { id: "ask", label: "Scorer" },
+    { id: "predictions", label: "Predict" },
+];
+
+function DockIcon({ id }) {
+    if (id === "feed") return <StumpsIcon size={17} />;
+    if (id === "scorecard") {
+        return (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+                <line x1="9" y1="10" x2="9" y2="20" />
+            </svg>
+        );
+    }
+    if (id === "chat") {
+        return (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+            </svg>
+        );
+    }
+    if (id === "ask") {
+        return (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+                <line x1="12" y1="17.5" x2="12" y2="21.5" />
+            </svg>
+        );
+    }
+    return (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <line x1="6" y1="20" x2="6" y2="13" />
+            <line x1="12" y1="20" x2="12" y2="7" />
+            <line x1="18" y1="20" x2="18" y2="11" />
+        </svg>
+    );
+}
 
 export function MatchCentrePage() {
     const { id } = useParams();
     const { user, isAuthenticated } = useAuth();
+    const { markAppReady } = useBoot();
 
     const [matchData, setMatchData] = useState(null);
     const [leaderboard, setLeaderboard] = useState([]);
@@ -209,6 +259,10 @@ export function MatchCentrePage() {
     const [isOfflineSnapshot, setIsOfflineSnapshot] = useState(false);
     const [snapshotSavedAt, setSnapshotSavedAt] = useState(null);
     const [wicketToast, setWicketToast] = useState(null);
+    const [celebration, setCelebration] = useState(null);
+    const [victory, setVictory] = useState(null);
+    const [matchSwitch, setMatchSwitch] = useState(null);
+    const [askDrawerOpen, setAskDrawerOpen] = useState(false);
     const [alertsEnabled, setAlertsEnabled] = useState(() => {
         try {
             return localStorage.getItem("krikbuzz:wicketAlerts") === "1";
@@ -216,18 +270,35 @@ export function MatchCentrePage() {
             return false;
         }
     });
-    const [activeTab, setActiveTab] = useState("feed");
+    const [desktopMainView, setDesktopMainView] = useState("feed");
+    const [desktopRailView, setDesktopRailView] = useState("chat");
+    const [mobileView, setMobileView] = useState("feed");
     const [simulating, setSimulating] = useState(false);
     const alertsRef = useRef(alertsEnabled);
     const toastTimerRef = useRef(null);
+    const celebrationTimerRef = useRef(null);
+    const victoryTimerRef = useRef(null);
+    const switchTimerRef = useRef(null);
 
     useEffect(() => {
         alertsRef.current = alertsEnabled;
     }, [alertsEnabled]);
 
     useEffect(() => {
+        if (!askDrawerOpen) return;
+        const onKey = (e) => {
+            if (e.key === "Escape") setAskDrawerOpen(false);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [askDrawerOpen]);
+
+    useEffect(() => {
         return () => {
             if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+            if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
+            if (victoryTimerRef.current) window.clearTimeout(victoryTimerRef.current);
+            if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current);
         };
     }, []);
 
@@ -303,6 +374,7 @@ export function MatchCentrePage() {
             })
             .finally(() => {
                 if (active) setLoading(false);
+                markAppReady();
             });
 
         apiFetch(`/api/matches/${id}/leaderboard`)
@@ -320,7 +392,7 @@ export function MatchCentrePage() {
         return () => {
             active = false;
         };
-    }, [id]);
+    }, [id, markAppReady]);
 
     useEffect(() => {
         if (!isAuthenticated) return undefined;
@@ -369,6 +441,25 @@ export function MatchCentrePage() {
         (event) => {
             if (event.type === "ball") {
                 setIsOfflineSnapshot(false);
+                if (!event.replay) {
+                    const celebType = event.isWicket
+                        ? "WICKET"
+                        : event.batterRuns === 6
+                          ? "SIX"
+                          : event.batterRuns === 4
+                            ? "FOUR"
+                            : null;
+                    if (celebType) {
+                        setCelebration({ type: celebType, seq: event.seq });
+                        if (celebrationTimerRef.current) {
+                            window.clearTimeout(celebrationTimerRef.current);
+                        }
+                        celebrationTimerRef.current = window.setTimeout(
+                            () => setCelebration(null),
+                            celebType === "WICKET" ? 2500 : 2100
+                        );
+                    }
+                }
                 if (
                     event.isWicket &&
                     !event.replay &&
@@ -573,6 +664,30 @@ export function MatchCentrePage() {
             }
 
             if (event.type === "match_cycle") {
+                if (event.previousMatch) {
+                    setVictory({
+                        winner: event.previousMatch.winner,
+                        resultDescription: event.previousMatch.resultDescription,
+                    });
+                    if (victoryTimerRef.current) {
+                        window.clearTimeout(victoryTimerRef.current);
+                    }
+                    victoryTimerRef.current = window.setTimeout(
+                        () => setVictory(null),
+                        3600
+                    );
+                }
+                setMatchSwitch({
+                    previousMatch: event.previousMatch || null,
+                    nextTitle: event.title || "Next match",
+                });
+                if (switchTimerRef.current) {
+                    window.clearTimeout(switchTimerRef.current);
+                }
+                switchTimerRef.current = window.setTimeout(
+                    () => setMatchSwitch(null),
+                    12000
+                );
                 setMatchData((prev) => {
                     if (!prev) return prev;
                     return {
@@ -583,6 +698,7 @@ export function MatchCentrePage() {
                             seriesName:
                                 event.seriesName || prev.match.seriesName,
                             teams: event.teams || prev.match.teams,
+                            toss: event.toss ?? null,
                             cycle: event.cycle,
                             currentInningsNumber: 1,
                             innings: event.innings ? [event.innings] : [],
@@ -659,33 +775,33 @@ export function MatchCentrePage() {
 
     if (loading) {
         return (
-            <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-4">
-                <div className="h-44 rounded-2xl border border-zinc-800 bg-zinc-900/70 animate-pulse" />
-                <div className="h-24 rounded-xl border border-zinc-800 bg-zinc-900/70 animate-pulse" />
-                <div className="h-24 rounded-xl border border-zinc-800 bg-zinc-900/70 animate-pulse" />
+            <main className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6">
+                <div className="h-48 animate-pulse rounded-lg border border-kb-border bg-kb-surface" />
+                <div className="h-24 animate-pulse rounded-lg border border-kb-border bg-kb-surface" />
+                <div className="h-24 animate-pulse rounded-lg border border-kb-border bg-kb-surface" />
             </main>
         );
     }
 
     if (error && !matchData) {
         return (
-            <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+            <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
                 <div
                     role="alert"
-                    className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-200"
+                    className="rounded-lg border border-kb-cherry/40 bg-kb-cherry-soft p-6 text-sm text-kb-cherry"
                 >
                     <p>{error}</p>
                     <div className="mt-4 flex gap-3">
                         <button
                             type="button"
                             onClick={loadMatch}
-                            className="rounded-lg bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500/30"
+                            className="rounded-md bg-kb-cherry px-3 py-1.5 text-xs font-bold text-white"
                         >
                             Retry
                         </button>
                         <Link
                             to="/"
-                            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-200 hover:text-white"
+                            className="rounded-md border border-kb-border bg-kb-surface px-3 py-1.5 text-xs text-kb-ink"
                         >
                             Back to matches
                         </Link>
@@ -702,25 +818,25 @@ export function MatchCentrePage() {
     const visibleTotalPoints = isAuthenticated ? totalPoints : 0;
 
     return (
-        <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
+        <main className="mx-auto max-w-6xl space-y-4 px-3.5 pb-24 pt-4 sm:space-y-5 sm:px-6 sm:pt-5 lg:pb-10">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
                     to="/"
-                    className="text-xs font-medium text-zinc-400 hover:text-white"
+                    className="font-mono text-[11px] font-medium uppercase tracking-wider text-kb-muted transition hover:text-kb-ink"
                 >
                     ← All matches
                 </Link>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {isLive && (
                         <button
                             type="button"
                             onClick={toggleWicketAlerts}
                             aria-pressed={alertsEnabled}
-                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                            className={`rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
                                 alertsEnabled
-                                    ? "border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25"
-                                    : "border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:text-white"
+                                    ? "border-kb-cherry/50 bg-kb-cherry-soft text-kb-cherry"
+                                    : "border-kb-border bg-kb-surface text-kb-muted hover:border-kb-border-strong hover:text-kb-ink"
                             }`}
                         >
                             {alertsEnabled ? "Wicket Alerts ON" : "Wicket Alerts"}
@@ -729,7 +845,7 @@ export function MatchCentrePage() {
                     <button
                         type="button"
                         onClick={loadMatch}
-                        className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:text-white"
+                        className="rounded-md border border-kb-border bg-kb-surface px-2.5 py-1.5 text-xs font-semibold text-kb-ink-soft transition hover:border-kb-border-strong hover:text-kb-ink"
                     >
                         Refresh
                     </button>
@@ -738,18 +854,23 @@ export function MatchCentrePage() {
                             type="button"
                             onClick={handleSimulate}
                             disabled={simulating}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                            className="rounded-md bg-kb-turf px-3 py-1.5 text-xs font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong disabled:opacity-50"
                         >
-                            {simulating ? "Bowling..." : "Next Ball (Admin)"}
+                            {simulating ? "Bowling..." : "Next Ball"}
                         </button>
                     )}
                 </div>
             </div>
 
+            <MatchSwitchBanner
+                transition={matchSwitch}
+                onDismiss={() => setMatchSwitch(null)}
+            />
+
             {isOfflineSnapshot && (
                 <div
                     role="status"
-                    className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+                    className="rounded-md border border-kb-amber/40 bg-kb-amber-soft px-4 py-2.5 text-xs text-kb-ink"
                 >
                     <strong>Offline snapshot:</strong> showing last synced scorecard
                     {snapshotSavedAt
@@ -766,14 +887,14 @@ export function MatchCentrePage() {
                 <div
                     role="alert"
                     aria-live="assertive"
-                    className="fixed bottom-4 right-4 z-50 max-w-xs rounded-2xl border border-red-500/50 bg-zinc-950/95 p-4 shadow-2xl"
+                    className="kb-banner-in fixed bottom-20 right-4 left-4 z-50 max-w-xs rounded-2xl border border-kb-cherry bg-kb-surface p-4 shadow-xl sm:left-auto lg:bottom-4"
                 >
                     <div className="flex items-start justify-between gap-3">
                         <div>
-                            <p className="text-xs font-extrabold uppercase tracking-wide text-red-400">
+                            <p className="font-display text-base font-extrabold uppercase tracking-wide text-kb-cherry">
                                 {wicketToast.title}
                             </p>
-                            <p className="mt-1 text-xs text-zinc-200">
+                            <p className="mt-0.5 text-xs text-kb-ink-soft">
                                 {wicketToast.body}
                             </p>
                         </div>
@@ -781,9 +902,9 @@ export function MatchCentrePage() {
                             type="button"
                             onClick={() => setWicketToast(null)}
                             aria-label="Dismiss wicket alert"
-                            className="text-xs text-zinc-500 hover:text-white"
+                            className="font-mono text-xs text-kb-muted hover:text-kb-ink"
                         >
-                            ✕
+                            Close
                         </button>
                     </div>
                 </div>
@@ -792,7 +913,7 @@ export function MatchCentrePage() {
             {error && (
                 <div
                     role="alert"
-                    className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200"
+                    className="rounded-md border border-kb-cherry/40 bg-kb-cherry-soft px-4 py-2.5 text-xs text-kb-cherry"
                 >
                     {error}
                 </div>
@@ -804,6 +925,8 @@ export function MatchCentrePage() {
                 inningsList={matchData.innings || []}
                 playerStats={playerStats}
                 currentOver={currentOver}
+                celebration={celebration}
+                victory={victory}
                 connectionBadge={
                     isLive ? (
                         <ConnectionBadge state={connectionState} />
@@ -813,66 +936,65 @@ export function MatchCentrePage() {
 
             <InningsSummaryCard summaries={matchData.innings || []} />
 
-            {/* Main content tabs with arrow-key navigation & proper ARIA tabpanel linkage */}
-            <div
-                role="tablist"
-                aria-label="Match views"
-                onKeyDown={(e) => {
-                    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                    e.preventDefault();
-                    const idx = TABS.findIndex((t) => t.id === activeTab);
-                    const delta = e.key === "ArrowRight" ? 1 : -1;
-                    const nextIdx = (idx + delta + TABS.length) % TABS.length;
-                    setActiveTab(TABS[nextIdx].id);
-                }}
-                className="flex flex-wrap gap-2 border-b border-zinc-800 pb-2"
-            >
-                {TABS.map((tab) => (
-                    <button
-                        key={tab.id}
-                        id={`tab-${tab.id}`}
-                        role="tab"
-                        aria-selected={activeTab === tab.id}
-                        aria-controls={`panel-${tab.id}`}
-                        tabIndex={activeTab === tab.id ? 0 : -1}
-                        type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`${
-                            tab.mobileOnly ? "lg:hidden" : ""
-                        } rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                            activeTab === tab.id
-                                ? "bg-emerald-600 text-white"
-                                : "text-zinc-400 hover:bg-zinc-900 hover:text-white"
-                        }`}
+            {/* Desktop Split Matchday Desk: Live Feed/Scorecard on left + Sticky Chat/Ask/Picks rail on right */}
+            <div className="hidden gap-6 lg:grid lg:grid-cols-12 lg:items-start">
+                <section className="space-y-4 lg:col-span-7">
+                    <div
+                        role="tablist"
+                        aria-label="Match action view"
+                        className="inline-flex rounded-full border border-kb-border bg-kb-surface p-1"
                     >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
+                        {DESK_VIEWS.map((tab) => (
+                            <button
+                                key={tab.id}
+                                role="tab"
+                                aria-selected={desktopMainView === tab.id}
+                                type="button"
+                                onClick={() => setDesktopMainView(tab.id)}
+                                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                                    desktopMainView === tab.id
+                                        ? "bg-kb-turf text-kb-turf-ink"
+                                        : "text-kb-muted hover:text-kb-ink"
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
-                <div
-                    id={`panel-${activeTab}`}
-                    role="tabpanel"
-                    aria-labelledby={`tab-${activeTab}`}
-                    className="lg:col-span-2"
-                >
-                    {activeTab === "scorecard" ? (
+                    {desktopMainView === "scorecard" ? (
                         <ScorecardTable playerStats={playerStats} />
-                    ) : activeTab === "chat" ? (
-                        <ChatPanel
-                            matchId={id}
-                            messages={chatMessages}
-                            onMessageSent={handleChatMessageSent}
-                        />
-                    ) : activeTab === "ask" ? (
-                        <AskMatchPanel
-                            matchId={id}
-                            history={askHistory}
-                            onAddEntry={handleAskEntry}
-                        />
-                    ) : activeTab === "predictions" ? (
-                        <div className="lg:hidden">
+                    ) : (
+                        <BallFeed balls={recentBalls} />
+                    )}
+                </section>
+
+                <aside className="space-y-3 lg:sticky lg:top-16 lg:col-span-5">
+                    <div
+                        role="tablist"
+                        aria-label="Fan Chat and Predictions"
+                        className="grid grid-cols-2 gap-1 rounded-full border border-kb-border bg-kb-surface p-1"
+                    >
+                        {RAIL_VIEWS.map((tab) => (
+                            <button
+                                key={tab.id}
+                                role="tab"
+                                aria-selected={desktopRailView === tab.id}
+                                type="button"
+                                onClick={() => setDesktopRailView(tab.id)}
+                                className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                                    desktopRailView === tab.id
+                                        ? "bg-kb-elevated text-kb-ink"
+                                        : "text-kb-muted hover:text-kb-ink"
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {desktopRailView === "predictions" ? (
+                        <div className="space-y-4">
                             <PredictionsPanel
                                 match={match}
                                 currentInnings={currentInnings}
@@ -881,35 +1003,108 @@ export function MatchCentrePage() {
                                 totalPoints={visibleTotalPoints}
                                 onPredictionCreated={handlePredictionCreated}
                             />
-                        </div>
-                    ) : activeTab === "leaderboard" ? (
-                        <div className="lg:hidden">
                             <LeaderboardPanel
                                 leaderboard={leaderboard}
                                 lastSettled={lastSettled}
                             />
                         </div>
                     ) : (
-                        <BallFeed balls={recentBalls} />
+                        <ChatPanel
+                            matchId={id}
+                            messages={chatMessages}
+                            onMessageSent={handleChatMessageSent}
+                        />
                     )}
-                </div>
-
-                {/* Desktop side rail: Predictions + Leaderboard always visible */}
-                <aside className="hidden lg:block space-y-4">
-                    <PredictionsPanel
-                        match={match}
-                        currentInnings={currentInnings}
-                        currentOver={currentOver}
-                        myPredictions={visibleMyPredictions}
-                        totalPoints={visibleTotalPoints}
-                        onPredictionCreated={handlePredictionCreated}
-                    />
-                    <LeaderboardPanel
-                        leaderboard={leaderboard}
-                        lastSettled={lastSettled}
-                    />
                 </aside>
             </div>
+
+            {/* Quiet desktop-only "Ask the Scorer" stadium-desk drawer (no cheesy AI bot bubble) */}
+            <div className="hidden lg:block">
+                {askDrawerOpen && (
+                    <div className="kb-drawer-in fixed bottom-20 right-6 z-40 w-[370px] shadow-2xl">
+                        <AskMatchPanel
+                            matchId={id}
+                            history={askHistory}
+                            onAddEntry={handleAskEntry}
+                            onClose={() => setAskDrawerOpen(false)}
+                        />
+                    </div>
+                )}
+
+                <button
+                    type="button"
+                    onClick={() => setAskDrawerOpen((open) => !open)}
+                    aria-expanded={askDrawerOpen}
+                    className="fixed bottom-5 right-6 z-40 inline-flex items-center gap-2.5 rounded-full border border-kb-border-strong bg-kb-surface py-2 pl-2 pr-4 text-xs font-bold text-kb-ink shadow-lg transition hover:-translate-y-0.5 hover:border-kb-turf active:scale-95"
+                >
+                    <BrandMark size={24} />
+                    <span>{askDrawerOpen ? "Hide Scorer" : "Ask the Scorer"}</span>
+                </button>
+            </div>
+
+            {/* Mobile single-column view driven by sticky bottom thumb-zone dock */}
+            <div className="lg:hidden">
+                {mobileView === "scorecard" ? (
+                    <ScorecardTable playerStats={playerStats} />
+                ) : mobileView === "chat" ? (
+                    <ChatPanel
+                        matchId={id}
+                        messages={chatMessages}
+                        onMessageSent={handleChatMessageSent}
+                    />
+                ) : mobileView === "ask" ? (
+                    <AskMatchPanel
+                        matchId={id}
+                        history={askHistory}
+                        onAddEntry={handleAskEntry}
+                    />
+                ) : mobileView === "predictions" ? (
+                    <div className="space-y-4">
+                        <PredictionsPanel
+                            match={match}
+                            currentInnings={currentInnings}
+                            currentOver={currentOver}
+                            myPredictions={visibleMyPredictions}
+                            totalPoints={visibleTotalPoints}
+                            onPredictionCreated={handlePredictionCreated}
+                        />
+                        <LeaderboardPanel
+                            leaderboard={leaderboard}
+                            lastSettled={lastSettled}
+                        />
+                    </div>
+                ) : (
+                    <BallFeed balls={recentBalls} />
+                )}
+            </div>
+
+            {/* Mobile thumb-zone sticky dock */}
+            <nav
+                aria-label="Match navigation"
+                className="fixed inset-x-0 bottom-0 z-30 border-t border-kb-border bg-kb-canvas/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+            >
+                <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+                    {MOBILE_DOCK.map((item) => {
+                        const active = mobileView === item.id;
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                aria-current={active ? "page" : undefined}
+                                onClick={() => setMobileView(item.id)}
+                                className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition active:scale-95 ${
+                                    active
+                                        ? "bg-kb-turf-soft text-kb-turf"
+                                        : "text-kb-muted"
+                                }`}
+                            >
+                                <DockIcon id={item.id} />
+                                <span>{item.label}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </nav>
         </main>
     );
 }

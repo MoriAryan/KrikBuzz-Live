@@ -28,22 +28,22 @@ export function SignupPage() {
     }
 
     return (
-        <main className="mx-auto flex min-h-[calc(100vh-57px)] max-w-md items-center px-4 py-10">
-            <section className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/80 p-6 shadow-xl">
-                <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-                    Join the crowd
+        <main className="mx-auto flex min-h-[calc(100vh-58px)] max-w-md items-center px-4 py-10">
+            <section className="kb-card w-full rounded-2xl p-6 sm:p-8">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-kb-turf">
+                    Join the Stand
                 </p>
-                <h1 className="mt-1 text-2xl font-bold text-white">
+                <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-kb-ink">
                     Create your account
                 </h1>
-                <p className="mt-1 text-sm text-zinc-400">
-                    Predict every over, climb the leaderboard, and chat live.
+                <p className="mt-1 text-sm text-kb-muted">
+                    Predict every over, climb the board, and chat ball by ball.
                 </p>
 
                 {error && (
                     <div
                         role="alert"
-                        className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-sm text-red-300"
+                        className="mt-4 rounded-md border border-kb-cherry/40 bg-kb-cherry-soft px-3.5 py-2.5 text-sm text-kb-cherry"
                     >
                         {error}
                     </div>
@@ -53,9 +53,9 @@ export function SignupPage() {
                     <div>
                         <label
                             htmlFor="signup-name"
-                            className="block text-xs font-medium uppercase tracking-wide text-zinc-400"
+                            className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-muted"
                         >
-                            Name
+                            Display Name
                         </label>
                         <input
                             id="signup-name"
@@ -65,14 +65,14 @@ export function SignupPage() {
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Aryan"
-                            className="mt-1.5 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+                            className="mt-1.5 w-full rounded-md border border-kb-border bg-kb-canvas px-3.5 py-2.5 text-sm text-kb-ink placeholder-kb-muted/60 focus:border-kb-turf focus:outline-none"
                         />
                     </div>
 
                     <div>
                         <label
                             htmlFor="signup-email"
-                            className="block text-xs font-medium uppercase tracking-wide text-zinc-400"
+                            className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-muted"
                         >
                             Email
                         </label>
@@ -84,14 +84,14 @@ export function SignupPage() {
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="fan@example.com"
-                            className="mt-1.5 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+                            className="mt-1.5 w-full rounded-md border border-kb-border bg-kb-canvas px-3.5 py-2.5 text-sm text-kb-ink placeholder-kb-muted/60 focus:border-kb-turf focus:outline-none"
                         />
                     </div>
 
                     <div>
                         <label
                             htmlFor="signup-password"
-                            className="block text-xs font-medium uppercase tracking-wide text-zinc-400"
+                            className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-muted"
                         >
                             Password
                         </label>
@@ -104,24 +104,24 @@ export function SignupPage() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="At least 6 characters"
-                            className="mt-1.5 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+                            className="mt-1.5 w-full rounded-md border border-kb-border bg-kb-canvas px-3.5 py-2.5 text-sm text-kb-ink placeholder-kb-muted/60 focus:border-kb-turf focus:outline-none"
                         />
                     </div>
 
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="w-full rounded-full bg-kb-turf px-4 py-2.5 text-sm font-bold text-kb-turf-ink transition hover:bg-kb-turf-strong disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {submitting ? "Creating account..." : "Sign up"}
                     </button>
                 </form>
 
-                <p className="mt-5 text-center text-sm text-zinc-400">
+                <p className="mt-5 border-t border-kb-border pt-4 text-center text-xs text-kb-muted">
                     Already have an account?{" "}
                     <Link
                         to="/login"
-                        className="font-medium text-emerald-400 hover:text-emerald-300"
+                        className="font-semibold text-kb-turf hover:underline"
                     >
                         Log in
                     </Link>

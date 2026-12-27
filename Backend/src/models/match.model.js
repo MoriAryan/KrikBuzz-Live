@@ -121,6 +121,18 @@ const matchSchema = new Schema(
             type: Date,
             default: null,
         },
+        toss: {
+            winner: {
+                type: String,
+                default: null,
+                trim: true,
+            },
+            decision: {
+                type: String,
+                enum: ["BAT", "BOWL", null],
+                default: null,
+            },
+        },
         winner: {
             type: String,
             default: null,

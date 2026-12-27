@@ -27,6 +27,18 @@ const userSchema = new Schema(
             enum: Object.values(USER_ROLES),
             default: USER_ROLES.FAN,
         },
+        avatar: {
+            type: String,
+            enum: [
+                "turf-crease",
+                "cherry-seam",
+                "amber-stump",
+                "slate-chevron",
+                "cream-stripes",
+                "floodlight",
+            ],
+            default: "turf-crease",
+        },
     },
     { timestamps: true }
 );

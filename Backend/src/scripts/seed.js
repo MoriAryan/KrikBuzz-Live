@@ -84,6 +84,7 @@ async function seedDemoMatch() {
             cycle: 1,
             lastSeq: 0,
             currentInningsNumber: 1,
+            toss: { winner: "India", decision: "BAT" },
             startedAt: new Date(),
             simulation: {
                 enabled: true,
@@ -185,6 +186,7 @@ async function seedStaticFixtures() {
             currentInningsNumber: 2,
             startedAt: new Date(Date.now() - 5 * 60 * 60 * 1000),
             completedAt: new Date(Date.now() - 1 * 60 * 60 * 1000),
+            toss: { winner: "South Africa", decision: "BAT" },
             winner: "South Africa",
             resultDescription: "South Africa won by 14 runs",
             simulation: { enabled: false, loopForever: false },

@@ -1,55 +1,74 @@
-import { getBallBadgeClass, getBallLabel } from "../lib/cricket.js";
+import {
+    getBallBadgeClass,
+    getBallLabel,
+    getBallTooltip,
+} from "../lib/cricket.js";
+import { BatBallEmblem } from "./CricketArt.jsx";
 
 export function BallFeed({ balls = [] }) {
     if (!balls.length) {
         return (
-            <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
-                <p className="text-sm font-medium text-zinc-300">
-                    No deliveries yet
+            <div className="kb-panel flex flex-col items-center justify-center rounded-2xl border-dashed p-10 text-center">
+                <BatBallEmblem size={40} />
+                <p className="mt-3 font-display text-xl font-bold text-kb-ink">
+                    Waiting on the first delivery
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                    Ball-by-ball updates will appear here as soon as play begins.
+                <p className="mt-1 max-w-xs text-xs text-kb-muted">
+                    Ball-by-ball commentary streams in here automatically as soon as play starts.
                 </p>
             </div>
         );
     }
 
     return (
-        <ul className="space-y-2.5" aria-label="Ball by ball feed">
-            {balls.map((ball) => (
-                <li
-                    key={ball.seq}
-                    className="flex items-start gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/70 p-3.5 transition hover:border-zinc-700"
-                >
-                    <div className="flex flex-col items-center gap-1 shrink-0 w-12">
-                        <span className="text-[11px] font-semibold tabular-nums text-zinc-400">
-                            {ball.over - 1}.{ball.ballInOver}
-                        </span>
-                        <span
-                            className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full border px-2 text-xs font-bold ${getBallBadgeClass(
-                                ball
-                            )}`}
-                        >
-                            {getBallLabel(ball)}
-                        </span>
-                    </div>
+        <ul
+            className="space-y-2"
+            aria-label="Ball by ball feed"
+        >
+            {balls.map((ball) => {
+                const highlight = ball.isWicket
+                    ? "border-kb-cherry/45 bg-kb-cherry-soft/35"
+                    : ball.batterRuns === 6
+                      ? "border-[var(--kb-six-bg)]/45 bg-[var(--kb-six-bg)]/8"
+                      : ball.batterRuns === 4
+                        ? "border-[var(--kb-four-bg)]/40 bg-[var(--kb-four-bg)]/8"
+                        : "border-kb-border bg-kb-surface";
 
-                    <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-semibold text-zinc-200">
-                                {ball.bowler} to {ball.batter}
+                return (
+                    <li
+                        key={ball.seq}
+                        className={`flex items-start gap-3.5 rounded-xl border p-3.5 transition hover:border-kb-border-strong sm:px-4 ${highlight}`}
+                    >
+                        <div className="flex w-11 shrink-0 flex-col items-center gap-1">
+                            <span className="kb-tabular font-mono text-[10.5px] font-semibold text-kb-muted">
+                                {ball.over - 1}.{ball.ballInOver}
                             </span>
-                            <span className="tabular-nums text-[11px] text-zinc-500">
-                                #{ball.seq} · {ball.score.runs}/
-                                {ball.score.wickets} ({ball.score.overs})
+                            <span
+                                title={getBallTooltip(ball)}
+                                className={`kb-tabular inline-flex h-8 min-w-8 items-center justify-center rounded-full border px-1.5 font-mono text-xs font-bold ${getBallBadgeClass(
+                                    ball
+                                )}`}
+                            >
+                                {getBallLabel(ball)}
                             </span>
                         </div>
-                        <p className="mt-1 text-sm text-zinc-300 leading-snug">
-                            {ball.commentary || "Delivery bowled."}
-                        </p>
-                    </div>
-                </li>
-            ))}
+
+                        <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="font-bold text-kb-ink">
+                                    {ball.bowler} to {ball.batter}
+                                </span>
+                                <span className="kb-tabular font-mono text-[10.5px] text-kb-muted">
+                                    {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
+                                </span>
+                            </div>
+                            <p className="mt-1 text-sm leading-relaxed text-kb-ink-soft">
+                                {ball.commentary || "Delivery bowled."}
+                            </p>
+                        </div>
+                    </li>
+                );
+            })}
         </ul>
     );
 }

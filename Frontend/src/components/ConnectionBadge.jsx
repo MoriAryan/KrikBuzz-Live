@@ -4,10 +4,10 @@ export function ConnectionBadge({ state = "connecting" }) {
             <span
                 role="status"
                 aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300"
+                className="inline-flex items-center gap-1.5 rounded-full border border-kb-turf/35 bg-kb-turf-soft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-turf"
             >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Live · Connected
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-kb-turf" />
+                Live
             </span>
         );
     }
@@ -17,10 +17,10 @@ export function ConnectionBadge({ state = "connecting" }) {
             <span
                 role="status"
                 aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200"
+                className="inline-flex items-center gap-1.5 rounded-full border border-kb-amber/40 bg-kb-amber-soft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-amber"
             >
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
-                Reconnecting · Catching up...
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-kb-amber" />
+                Reconnecting
             </span>
         );
     }
@@ -30,9 +30,9 @@ export function ConnectionBadge({ state = "connecting" }) {
             <span
                 role="status"
                 aria-live="polite"
-                className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-300"
+                className="inline-flex items-center gap-1.5 rounded-full border border-kb-cherry/40 bg-kb-cherry-soft px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-cherry"
             >
-                <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                <span className="h-1.5 w-1.5 rounded-full bg-kb-cherry" />
                 Offline
             </span>
         );
@@ -42,10 +42,10 @@ export function ConnectionBadge({ state = "connecting" }) {
         <span
             role="status"
             aria-live="polite"
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800/70 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300"
+            className="inline-flex items-center gap-1.5 rounded-full border border-kb-border bg-kb-elevated px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-kb-muted"
         >
-            <span className="h-1.5 w-1.5 rounded-full bg-zinc-400 animate-pulse" />
-            Connecting...
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-kb-muted" />
+            Syncing
         </span>
     );
 }
